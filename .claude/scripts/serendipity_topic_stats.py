@@ -5,11 +5,13 @@
 「このフィードが扱うトピック」として出る。一方、日次ページの `serendipity`（#619）に入った
 記事には「興味の外から、視野を広げる1本」の印が付く。看板の先頭のトピック（`topics[0]`）の
 記事に毎日のように「興味の外」の印が付くと、読者にはフィードの趣旨と印が食い違って見える
-（#718: 研究者フィードの 11/05〜11/29 で、印の付いた 38 本中 25 本が「科学」）。
+（#718: 研究者フィードの 11/05〜11/29 で、印の付いた 38 本中 26 本が「科学」。数えるのは
+印が表示された回数で、同じ記事が2日続けて枠に入れば2本と数える。issue の 25 本は
+11/11・11/12 の同じ記事を1本と数えた値）。
 
 記事単位のトピック（`article_tags`）は9語の粗い分類なので、「社会」「AI」のような広い語が
-興味の外の記事にも付くのは避けられない。そのため `topics` のどれかと重なる本数（参考）と、
-看板の先頭と重なる本数（食い違いの指標）を分けて出す。
+興味の外の記事にも付くのは避けられない。そのため看板の先頭と重なる本数（食い違いの指標）、
+`topics` の語ごとの内訳、`topics` のどれかと重なる本数（参考）を分けて出す。
 
 使い方:
   python3 .claude/scripts/serendipity_topic_stats.py --since 2026-11-05
@@ -51,7 +53,10 @@ def read_serendipity(text: str) -> list[int]:
 
 def picks(text: str):
     """日次ページ1本の興味の外の枠を (番号, トピック, 見出し) で返す（純関数）"""
-    parsed = parse(text)
+    try:
+        parsed = parse(text)
+    except ValueError:
+        return []  # 書式崩れは check_article_tags.py が落とす。集計は止めない
     if not parsed or parsed[1] is None:
         return []
     article_tags = parsed[1]
@@ -69,9 +74,13 @@ def summarize(topics: list[str], days: list[tuple[str, list]]):
     total = in_topics = in_head = 0
     head_days = set()
     head_items = []
+    per_topic = {t: 0 for t in topics}
     for date, items in days:
         for n, tags, title in items:
             total += 1
+            for t in tags:
+                if t in per_topic:
+                    per_topic[t] += 1
             if set(tags) & set(topics):
                 in_topics += 1
             if head in tags:
@@ -79,7 +88,8 @@ def summarize(topics: list[str], days: list[tuple[str, list]]):
                 head_days.add(date)
                 head_items.append((date, n, tags, title))
     return {"head": head, "days": len(days), "picks": total, "in_topics": in_topics,
-            "in_head": in_head, "head_days": len(head_days), "head_items": head_items}
+            "in_head": in_head, "head_days": len(head_days), "head_items": head_items,
+            "per_topic": per_topic}
 
 
 def main(argv=None):
@@ -112,6 +122,7 @@ def main(argv=None):
         print(f"{name}: topics={topics} 日数 {s['days']} / 興味の外の枠 {s['picks']} 本"
               f" / 看板の先頭「{s['head']}」と重なる {s['in_head']} 本（{s['head_days']} 日）"
               f" / topics のどれかと重なる {s['in_topics']} 本（参考）")
+        print("  topics の語ごと: " + " / ".join(f"{t} {c}" for t, c in s["per_topic"].items()))
         if args.list:
             for date, n, tags, title in s["head_items"]:
                 print(f"  {date} {n}本目 {tags} {title}")

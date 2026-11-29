@@ -43,6 +43,11 @@ class SummarizeTest(unittest.TestCase):
         s = sts.summarize(["科学", "AI", "社会"], days)
         self.assertEqual((s["days"], s["picks"], s["in_head"], s["head_days"], s["in_topics"]), (3, 4, 2, 2, 3))
         self.assertEqual([i[0] for i in s["head_items"]], ["2026-11-01", "2026-11-03"])
+        self.assertEqual(s["per_topic"], {"科学": 2, "AI": 0, "社会": 2})
+
+    def test_broken_article_tags_do_not_stop(self):
+        text = "---\nserendipity: [1]\narticle_tags: [[AI]]\n---\n\n1. [a](https://e/1) (HN)\n"
+        self.assertEqual(sts.picks(text), [])
 
     def test_empty_topics(self):
         s = sts.summarize([], [("2026-11-01", [(1, ["科学"], "a")])])
