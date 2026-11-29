@@ -116,6 +116,7 @@ CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「
 - 有料フィードの日次手順（#582。プレミアムフィードは #613 で `--reader` の代わりに `--feed`。完全パーソナライズも #679 から読者専用タグ（`readers.json` の `tag_id`）で絞った publish で送り、send-draft は使わない）: `python3 .claude/scripts/paid_daily.py {prepare|finalize|check} --root <作業ツリー外の dir> --date D ...`。手順は `docs/m5-paid-delivery.md` の「日次手順」。テストは `python3 .claude/scripts/test_paid_daily.py`（`--root` は tempfile で作業ツリーの外に作り、output/ は本物の下の一時ディレクトリに差し替える）。`check` は `git status` が clean でないと非0（prepare 以後に `_posts/` への commit が増えていても非0）なので、未 commit の変更がある作業中は必ず非0になる
 - プレミアムフィードの切り方の候補ごとの材料の数（#628）: `python3 .claude/scripts/premium_cut_stats.py posts --since D --until D`（`_posts/` から。再現する）と `pool`（直前に `fetch_feeds.py --force` した取得キャッシュから。その日のスナップショット）。テストは `python3 .claude/scripts/test_premium_cut_stats.py`
 - 読みどころの形式からの外れ（2 文以上・50 字超）の数（#670）: `python3 .claude/scripts/note_format_stats.py <投稿 or output/*.md>...`。形どうしの品質比較で検査役に数えさせると数え方が揺れるので、こちらで数える。テストは `python3 .claude/scripts/test_note_format_stats.py`
+- 職種フィードの興味の外の枠と、配信ページ `profiles/<名前>.md` の `topics` の重なり（#718）: `python3 .claude/scripts/serendipity_topic_stats.py --since D [--profile 名前] [--list]`。食い違いの指標は看板の先頭（`topics[0]`）と重なる本数。`topics` のどれかとの重なりは「社会」「AI」のような広い語で必ず出るので参考値。好みファイルの興味を変えたら、変えた翌日以降の `--since` で効いたかを見る。テストは `python3 .claude/scripts/test_serendipity_topic_stats.py`
 - gitignore が効いているか: `git check-ignore -v <path>`
 - 意図しないファイルの混入: `git ls-files | grep <pattern>`
 
