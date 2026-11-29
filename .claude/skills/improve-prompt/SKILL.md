@@ -64,7 +64,7 @@ argument-hint: "対象のプロンプト（ファイルパスまたはテキス�
 ## 一次ソース
 
 - Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
-- Context engineering: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Context engineering: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
 - Skill authoring: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
-- Evals: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+- Evals: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 - モデル世代の差分: [references/model-notes.md](references/model-notes.md)（世代交代時はここだけ更新）

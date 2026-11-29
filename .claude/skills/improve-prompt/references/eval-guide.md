@@ -54,6 +54,6 @@ LLM-as-judge を使うときの規律:
 
 ## 一次ソース
 
-- https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents （task 設計・grader 3 分類・pass@k/pass^k・落とし穴）
-- https://platform.claude.com/docs/en/build-with-claude/develop-tests （成功条件の定義と grading の使い分け）
-- https://www.anthropic.com/engineering/multi-agent-research-system （~20 クエリで始める、end-state 評価、manual testing の重要性）
+- https://www.anthropic.com/research/demystifying-evals-for-ai-agents （task 設計・grader 3 分類・pass@k/pass^k・落とし穴）
+- https://platform.claude.com/docs/en/test-and-evaluate/develop-tests （成功条件の定義と grading の使い分け）
+- https://www.anthropic.com/research/multi-agent-research-system （~20 クエリで始める、end-state 評価、manual testing の重要性）
