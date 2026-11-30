@@ -166,6 +166,8 @@ def _domain_judge():
         import check_link_domains
 
         table = json.loads(SOURCE_DOMAINS.read_text(encoding="utf-8"))
+        if not isinstance(table, dict):
+            raise ValueError(f"{SOURCE_DOMAINS} が表（object）でない")
         return check_link_domains.host_of, check_link_domains.label_matches, table
     except (OSError, ValueError, ImportError) as ex:
         print(f"警告: 遷移先ドメインの判定表を読めない（遷移先を出さない）: {ex}", file=sys.stderr)
