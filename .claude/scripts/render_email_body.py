@@ -17,12 +17,18 @@ curate-news の出力の末尾の `セレンディピティ枠: {番号, ...}` �
 その番号の記事にだけ、サイトの日次ページ（_layouts/post.html, #619）と同じ「興味の外から、視野を広げる1本」の印を
 読みどころの前に付ける (#704)。行が無い・番号が範囲外・数字でないときは印を付けないだけで、止めない。
 
+HTML 版では、ラベルの媒体とリンク先が違う項目（HN・はてブ経由など）にだけ、見出しリンクの直後に遷移先のドメインを出す (#722)。
+判定はサイトの日次ページ（_layouts/post.html, #183）と同じで、check_link_domains.py の label_matches を共有し、
+ラベルの媒体のドメインは _data/source_domains.json から引く。一致する項目には出さない（#294 の二重表示を作らない）。
+テキスト版は各項目の下に URL を丸ごと載せているので足さない。表を読めないときは警告して、遷移先を出さずに本文は作る。
+
 --footer を渡すと、本文の末尾に送信者の名称と配信停止の案内を入れる（特定電子メール法 4 条の表示。#595）。
 文面は公開 repo に置かず、有料 run の ROOT_DIR（private repo）の footer.json から渡す:
   {"sender": "送信者の氏名又は名称", "unsubscribe_url": "{{ unsubscribe_url }}", "lines": ["住所: ...", "問い合わせ: ..."]}
 unsubscribe_url は https の URL か、配信サービスが購読者ごとに差し込む配信停止リンクの変数（`{{ unsubscribe_url }}`）。lines は任意。
 """
 import argparse
+import functools
 import html
 import json
 import re
@@ -53,6 +59,8 @@ SERENDIPITY_LABEL = "興味の外から、視野を広げる1本"
 HEADING_DATE_RE = re.compile(r"(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})")
 # 件名に入れる1本目の見出しの上限（受信箱の一覧で切れる前に、フィード名と本数・日付まで見えるように）
 TOP_TITLE_MAX = 40
+# ラベルの媒体 → 記事ドメインの表（gen_source_domains.py がソース定義から生成し、サイトの Liquid と共有）
+SOURCE_DOMAINS = ROOT / "_data" / "source_domains.json"
 NAME_MAX = 30
 
 
@@ -150,6 +158,31 @@ def parse(text):
     return {"heading": heading, "lead": " ".join(lead), "items": items}
 
 
+@functools.lru_cache(maxsize=None)
+def _domain_judge():
+    """(host_of, label_matches, 表) か、読めなければ None（警告は1回だけ）。"""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_link_domains
+
+        table = json.loads(SOURCE_DOMAINS.read_text(encoding="utf-8"))
+        return check_link_domains.host_of, check_link_domains.label_matches, table
+    except (OSError, ValueError, ImportError) as ex:
+        print(f"警告: 遷移先ドメインの判定表を読めない（遷移先を出さない）: {ex}", file=sys.stderr)
+        return None
+
+
+def link_domain(url, source):
+    """ラベルの媒体とリンク先が違う項目なら遷移先のホスト（www. を除く）、一致するか判定できなければ ""。"""
+    judge = _domain_judge()
+    if judge is None:
+        return ""
+    host_of, label_matches, table = judge
+    host = host_of(url)
+    name = source.split("・")[0].strip()
+    return "" if not host or label_matches(host, name, table) else host
+
+
 def render_text(doc, footer=None, name=None):
     out = [make_subject(doc, name), ""]
     if doc["lead"]:
@@ -183,6 +216,9 @@ def render_html(doc, footer=None, name=None):
     parts.append('<ol style="padding-left:20px;margin:0;">')
     for it in doc["items"]:
         src = f' <span style="color:#666;">({e(it["source"])})</span>' if it["source"] else ""
+        host = link_domain(it["url"], it["source"])
+        if host:
+            src = f' <span style="font-size:13px;color:#666;">↗ {e(host)}</span>' + src
         note = f'<br><span>{e(it["note"])}</span>' if it["note"] else ""
         if it.get("serendipity"):
             note = (f'<br><span style="font-size:13px;color:#7a4b00;background:#fff4dc;padding:0 4px;border-radius:3px;">'

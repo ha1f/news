@@ -423,5 +423,68 @@ class SerendipityTest(unittest.TestCase):
         self.assertEqual([self.LABEL in b for b in self.blocks(txt, h)[0]], [False, False, True])
 
 
+class LinkDomainTest(unittest.TestCase):
+    """ラベルの媒体とリンク先が違う項目だけ、HTML 版に遷移先のドメインを出す (#722。サイトの #183 と同じ判定)。"""
+
+    POST = """## ニュース (2026-11-30 07:00 JST)
+
+1. [欧州のメール事業](https://www.jannis.io/why) (HN・英語)<br>
+   読みどころ1。
+
+2. [新興ロケット](https://techcrunch.com/2026/11/29/a/) (TechCrunch・英語)<br>
+   読みどころ2。
+
+3. [AI の記事](https://www.itmedia.co.jp/news/x.html) (ITmedia)<br>
+   読みどころ3。
+
+4. [はてブ経由](https://gihyo.jp/article/1) (はてブ)<br>
+   読みどころ4。
+"""
+
+    def setUp(self):
+        r._domain_judge.cache_clear()
+        self.addCleanup(r._domain_judge.cache_clear)
+
+    def items(self, h):
+        return re.findall(r"<li[^>]*>(.*?)</li>", h, re.S)
+
+    def test_shown_only_where_label_and_host_differ(self):
+        li = self.items(r.render_html(r.parse(self.POST)))
+        self.assertEqual(len(li), 4)
+        self.assertIn("</a> <span style=\"font-size:13px;color:#666;\">↗ jannis.io</span> <span style=\"color:#666;\">(HN・英語)</span>", li[0])
+        self.assertIn("↗ gihyo.jp</span>", li[3])
+        # 媒体ラベルの項目にはドメインを足さない（#294 の二重表示）
+        for i in (1, 2):
+            self.assertNotIn("↗", li[i])
+            self.assertNotIn("techcrunch.com</span>", li[i])
+
+    def test_text_unchanged(self):
+        t = r.render_text(r.parse(self.POST))
+        self.assertNotIn("↗", t)
+        self.assertIn("1. 欧州のメール事業 (HN・英語)\n   読みどころ1。\n   https://www.jannis.io/why\n", t)
+
+    def test_no_label(self):
+        doc = r.parse("1. [ラベル無し](https://www.example.org/x)\n")
+        self.assertIn("↗ example.org</span>", r.render_html(doc))
+
+    def test_missing_table_still_renders(self):
+        with tempfile.TemporaryDirectory() as d:
+            orig = r.SOURCE_DOMAINS
+            r.SOURCE_DOMAINS = Path(d) / "none.json"
+            try:
+                h = r.render_html(r.parse(self.POST))
+            finally:
+                r.SOURCE_DOMAINS = orig
+        self.assertNotIn("↗", h)
+        self.assertEqual(len(self.items(h)), 4)
+
+    def test_matches_site_rule_for_subdomains_and_unknown_labels(self):
+        # 表のドメインのサブドメインは一致（ITmedia → www.itmedia.co.jp）、表に無いラベルは語がホストに含まれれば一致
+        self.assertEqual(r.link_domain("https://www.itmedia.co.jp/x", "ITmedia"), "")
+        self.assertEqual(r.link_domain("https://www.theverge.com/x", "The Verge"), "")
+        self.assertEqual(r.link_domain("https://news.ycombinator.com/item?id=1", "HN・英語"), "")
+        self.assertEqual(r.link_domain("https://www.tokyo-np.co.jp/x", "東京新聞"), "tokyo-np.co.jp")
+
+
 if __name__ == "__main__":
     unittest.main()
