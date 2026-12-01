@@ -73,5 +73,22 @@ protected_paths:
         self.assertIn(".claude/GUARDRAILS.md", config["protected_paths"])
 
 
+
+
+class TestHelp(unittest.TestCase):
+    def test_help_does_not_wait_for_stdin(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        script = Path(__file__).with_name("check_protected_paths.py")
+        # stdin を開いたまま渡し、--help が stdin を待たずに終わることを確かめる
+        proc = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            stdin=subprocess.PIPE, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("使い方", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

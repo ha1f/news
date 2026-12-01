@@ -96,6 +96,11 @@ def main():
     ui_rule_path = base_dir / "rules" / "ui-changes.md"
     ui_patterns = parse_rule_paths(ui_rule_path)
 
+    if "-h" in sys.argv or "--help" in sys.argv:
+        # 引数なしの非 tty では stdin を待つため、--help を素通しすると止まる（実測 2026-12-01）
+        print(__doc__)
+        sys.exit(0)
+
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--diff" in sys.argv:
         idx = sys.argv.index("--diff")
