@@ -354,6 +354,9 @@ class TestDetectLanguage(unittest.TestCase):
         self.assertIsNone(detect_language(page("zh-CN", "<p>中文内容</p>")))
         # lang も本文もほぼ無い
         self.assertIsNone(detect_language(page(None, "<p>Hi</p>")))
+        # 雛形のまま lang="en" で JS が描く日本語アプリ（見えるのはタイトルの漢字だけ）
+        self.assertIsNone(detect_language(
+            '<html lang="en"><head><title>家計簿</title></head><body><div id="root"></div></body></html>'))
 
 
 class TestProbeLanguages(unittest.TestCase):
@@ -394,6 +397,12 @@ class TestAcceptedLabels(unittest.TestCase):
             self.assertEqual(len(wants), 1, url)
             self.assertIsNone(reason)
 
+    def test_japanese_urls_are_decided_without_opening(self):
+        # 開けなくても（probed に無くても）日本語に決まる
+        for url in ("https://developer.chrome.com/blog/x?hl=ja", "https://news.yahoo.co.jp/articles/x",
+                    "https://example.com/ja/docs/x"):
+            self.assertEqual(self.labels(url, probed={}), ([[]], None), url)
+
     def test_english_aggregator_is_not_probed(self):
         # HN は既定が英語なので、言語で表記が変わる対象にしない
         self.assertEqual(self.labels("https://malspark.com/x", name="HN", probed={}),
@@ -430,6 +439,22 @@ class TestMainProbeLang(unittest.TestCase):
     def test_correct_label_passes(self):
         rc, out, _ = self.run_main("はてブ・英語", page("en", EN_BODY))
         self.assertEqual(rc, 0, out)
+
+    def test_unopenable_page_warns_and_passes(self):
+        root = Path(__file__).resolve().parents[2]
+        post = write_post("1. [英語の記事](https://malspark.com/blog/x/) (はてブ)<br>\n")
+        self.addCleanup(os.unlink, post)
+        cwd = os.getcwd()
+        os.chdir(root)
+        self.addCleanup(os.chdir, cwd)
+        out = io.StringIO()
+        with mock.patch.object(check_source_hints, "fetch_page",
+                               side_effect=OSError("HTTP Error 403: Forbidden")), redirect_stdout(out):
+            rc = check_source_hints.main(["--probe-lang", str(post)])
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertIn("WARN", out.getvalue())
+        self.assertIn("言語を確かめられない", out.getvalue())
+        self.assertIn("403", out.getvalue())
 
     def test_without_flag_nothing_is_fetched(self):
         rc, out, f = self.run_main("はてブ", page("en", EN_BODY), probe=False)

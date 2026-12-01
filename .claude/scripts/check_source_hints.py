@@ -26,6 +26,7 @@
 番号付き項目に見えて ITEM_RE に一致しない行は検査から漏れるため、
 `check_article_notes.py` と同じく警告として別途出力する（exit code には影響しない）。
 """
+import gzip
 import re
 import sys
 import urllib.request
@@ -70,6 +71,7 @@ LANGUAGES = {"日本語", "英語"}
 HTML_LANG_RE = re.compile(r"<html\b[^>]*?\blang\s*=\s*[\"']?(?P<lang>[A-Za-z]+)", re.I)
 META_CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?(?P<cs>[A-Za-z0-9_-]+)", re.I)
 KANA_RE = re.compile(r"[\u3040-\u30ff]")
+KANJI_RE = re.compile(r"[\u4e00-\u9fff]")
 LATIN_RE = re.compile(r"[A-Za-z]")
 KANA_JAPANESE = 50
 LATIN_ENGLISH = 200
@@ -188,8 +190,9 @@ def detect_language(html: str):
     kana = len(KANA_RE.findall(text))
     if lang == "ja" or kana >= KANA_JAPANESE:
         return "日本語"
-    if kana:
-        # 英語の lang でも、かなが混ざるページは引用か日本語のページか決めきれない
+    if kana or KANJI_RE.search(text):
+        # 英語の lang でも、かなや漢字が混ざるページは引用か日本語のページか決めきれない
+        # （雛形のまま lang="en" で、JS で描く日本語アプリはタイトルの漢字しか見えない）
         return None
     if lang == "en":
         return "英語"
@@ -206,6 +209,12 @@ def fetch_page(url: str) -> str:
     with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT) as res:
         raw = res.read(PROBE_BYTES)
         charset = res.headers.get_content_charset()
+        if res.headers.get("Content-Encoding", "").lower() == "gzip":
+            # 圧縮を求めていなくても gzip で返すサーバがある。途中で切った分は捨てる
+            try:
+                raw = gzip.decompress(raw)[:PROBE_BYTES]
+            except (OSError, EOFError, gzip.BadGzipFile):
+                pass
     if not charset:
         m = META_CHARSET_RE.search(raw[:4096])
         charset = m.group("cs").decode("ascii") if m else "utf-8"
@@ -226,6 +235,11 @@ def probe_languages(urls, fetch=None):
         return url, (lang, None if lang else "言語を決められません")
     with ThreadPoolExecutor(max_workers=8) as pool:
         return dict(pool.map(one, sorted(set(urls))))
+
+
+def looks_japanese(url: str) -> bool:
+    """開かなくても日本語と決められる URL（日本語版のページ・.jp のサイト）"""
+    return is_japanese_locale(url) or _host(url).endswith(".jp")
 
 
 def is_unlisted(url: str, by_domain, by_link) -> bool:
@@ -290,6 +304,8 @@ def accepted_labels(url, name, by_name, by_domain, by_link, probed=None):
     """
     want = resolve(url, name, by_name, by_domain, by_link)
     if want is None or any(x in LANGUAGES for x in want) or not is_unlisted(url, by_domain, by_link):
+        return [want], None
+    if looks_japanese(url):
         return [want], None
     english = ["英語"] + want
     if probed is None:
