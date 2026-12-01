@@ -26,7 +26,7 @@ Anthropic が見つけた格子暗号への量子攻撃を、暗号研究者の 
 2. [Anthropic、次期モデルの事前学習を少なくとも6週間延期](https://techcrunch.com/2026/11/30/anthropic-delays-its-next-ai-model-as-amodei-calls-for-laws-to-slow-the-frontier/) (TechCrunch・英語)<br>
    アモデイ CEO によれば、RL や推論の技術者100人超を安全対策の仕事へ移す
 
-3. [Cursor が「Grok Build」に改名、SpaceX 傘下で統合](https://grok.com/news/cursor-is-now-grok-build) (はてブ)<br>
+3. [Cursor が「Grok Build」に改名、SpaceX 傘下で統合](https://grok.com/news/cursor-is-now-grok-build) (はてブ・英語)<br>
    IDE はデスクトップ版として続き、端末用の TUI に Cursor のエージェント基盤が入る
 
 4. [コーディングエージェントをチケットで回す「Symphony」](https://symphony.stavros.io) (HN・英語)<br>

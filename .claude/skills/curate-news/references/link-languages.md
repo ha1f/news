@@ -19,6 +19,7 @@
 - `claude.com`: 英語
 - `cursor.com`: 英語
 - `github.blog`: 英語
+- `grok.com`: 英語
 - `mitchellh.com`: 英語
 - `oxc.rs`: 英語
 - `postgresql.org`: 英語

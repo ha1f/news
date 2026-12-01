@@ -26,7 +26,7 @@ Anthropic が次期モデルの事前学習を6週間延期し、AI の開発ペ
 2. [SpaceX と Tesla、株式交換による統合で詰めの協議](https://www.nikkei.com/article/DGXZQOGN30BDY0Q6A131C2000000/) (日経・会員限定)<br>
    WSJ によれば2026年内か27年早々の合意もありうる。マスク氏が AI に経営資源を寄せる構図
 
-3. [SpaceX 傘下の Cursor、「Grok Build」に名称変更](https://grok.com/news/cursor-is-now-grok-build) (はてブ)<br>
+3. [SpaceX 傘下の Cursor、「Grok Build」に名称変更](https://grok.com/news/cursor-is-now-grok-build) (はてブ・英語)<br>
    8月の買収完了を受けた統合で、Cursor はデスクトップ版、Grok Build TUI は端末版という位置づけに
 
 4. [元 Apple 技術者の CPU 新興 Nuvacore、評価額22億ドルに](https://techcrunch.com/2026/11/30/next-gen-cpu-startup-nuvacore-hits-2-2b-valuation/) (TechCrunch・英語)<br>
