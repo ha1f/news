@@ -130,7 +130,7 @@ article_tags:
 python3 .claude/scripts/check_repeat_urls.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_topic_repeats.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_article_notes.py _posts/{YYYY-MM-DD}-*.md
-python3 .claude/scripts/check_source_hints.py _posts/{YYYY-MM-DD}-*.md
+python3 .claude/scripts/check_source_hints.py --probe-lang _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_post_titles.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_article_tags.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_tool_artifacts.py _posts/{YYYY-MM-DD}-*.md

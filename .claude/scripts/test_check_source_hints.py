@@ -8,9 +8,13 @@ import io
 import os
 from contextlib import redirect_stdout
 
-from check_source_hints import (expected_text, is_japanese_locale, items_of,
-                                link_languages, malformed_lines_of, resolve,
-                                source_tables)
+from unittest import mock
+
+import check_source_hints
+from check_source_hints import (accepted_labels, detect_language,
+                                expected_text, is_japanese_locale, items_of,
+                                link_languages, malformed_lines_of,
+                                probe_languages, resolve, source_tables)
 
 FRONT_MATTER = "---\nlayout: post\ntitle: \"test\"\ndate: 2026-09-19\n---\n"
 
@@ -306,6 +310,131 @@ class TestMainUsesLinkLanguages(unittest.TestCase):
     def test_hatena_with_english_passes(self):
         r = self.run_on("はてブ・英語")
         self.assertEqual(r.returncode, 0, r.stdout)
+
+
+def page(lang_attr, body):
+    lang = f' lang="{lang_attr}"' if lang_attr else ""
+    return (f"<!doctype html><html{lang}><head><title>t</title>"
+            "<script>var s = 'ひらがなはスクリプトの中なので数えない';</script></head>"
+            f"<body>{body}</body></html>")
+
+
+EN_BODY = "<p>" + "This post explains how the parser works. " * 20 + "</p>"
+JA_BODY = "<p>" + "この記事ではパーサーの仕組みを説明します。" * 10 + "</p>"
+
+
+class TestDetectLanguage(unittest.TestCase):
+    """一覧に無いサイトの言語を、開いたページから決める (#726)"""
+
+    def test_english_page(self):
+        self.assertEqual(detect_language(page("en", EN_BODY)), "英語")
+        self.assertEqual(detect_language(page("en-US", EN_BODY)), "英語")
+
+    def test_japanese_page(self):
+        self.assertEqual(detect_language(page("ja", JA_BODY)), "日本語")
+        # developer.chrome.com の ?hl=ja は機械翻訳の印付き（ja-x-mtfrom-en）
+        self.assertEqual(detect_language(page("ja-x-mtfrom-en", EN_BODY)), "日本語")
+
+    def test_japanese_page_with_english_lang_attr(self):
+        # speakerdeck の日本語スライドは lang="en"（実測 11月の4件）
+        self.assertEqual(detect_language(page("en", JA_BODY + EN_BODY)), "日本語")
+
+    def test_no_lang_attr_is_judged_by_text(self):
+        self.assertEqual(detect_language(page(None, EN_BODY)), "英語")
+        self.assertEqual(detect_language(page(None, JA_BODY)), "日本語")
+
+    def test_script_text_is_not_counted(self):
+        # script 内のかなを数えると、英語のページでも「決められない」になる
+        self.assertEqual(detect_language(page("en", EN_BODY)), "英語")
+
+    def test_undecidable(self):
+        # 英語の lang に少しだけかな: 引用か日本語ページか決めきれない
+        self.assertIsNone(detect_language(page("en", EN_BODY + "<p>こんにちは</p>")))
+        # 英語・日本語以外
+        self.assertIsNone(detect_language(page("zh-CN", "<p>中文内容</p>")))
+        # lang も本文もほぼ無い
+        self.assertIsNone(detect_language(page(None, "<p>Hi</p>")))
+
+
+class TestProbeLanguages(unittest.TestCase):
+    def test_fetch_error_is_a_reason_not_a_crash(self):
+        def fetch(url):
+            if "broken" in url:
+                raise OSError("HTTP Error 403: Forbidden")
+            return page("en", EN_BODY)
+        got = probe_languages(["https://a.example/x", "https://broken.example/"], fetch)
+        self.assertEqual(got["https://a.example/x"], ("英語", None))
+        self.assertIsNone(got["https://broken.example/"][0])
+        self.assertIn("403", got["https://broken.example/"][1])
+
+
+class TestAcceptedLabels(unittest.TestCase):
+    def labels(self, url, name="はてブ", probed=None):
+        return accepted_labels(url, name, BY_NAME, BY_DOMAIN, BY_LINK, probed)
+
+    def test_offline_unlisted_site_accepts_both(self):
+        # CI は開かないので、はてブのままでも・英語付きでも通す
+        self.assertEqual(self.labels("https://malspark.com/blog/x"), ([[], ["英語"]], None))
+
+    def test_probe_decides(self):
+        url = "https://malspark.com/blog/x"
+        self.assertEqual(self.labels(url, probed={url: ("英語", None)}), ([["英語"]], None))
+        self.assertEqual(self.labels(url, probed={url: ("日本語", None)}), ([[]], None))
+
+    def test_probe_undecided_accepts_both_with_reason(self):
+        url = "https://malspark.com/blog/x"
+        wants, reason = self.labels(url, probed={url: (None, "開けません: 403")})
+        self.assertEqual(wants, [[], ["英語"]])
+        self.assertIn("403", reason)
+
+    def test_listed_and_source_domains_are_not_probed(self):
+        for url in ("https://www.anthropic.com/news/x", "https://www.nikkei.com/article/x",
+                    "https://b.hatena.ne.jp/entry/x"):
+            wants, reason = self.labels(url, probed={})
+            self.assertEqual(len(wants), 1, url)
+            self.assertIsNone(reason)
+
+    def test_english_aggregator_is_not_probed(self):
+        # HN は既定が英語なので、言語で表記が変わる対象にしない
+        self.assertEqual(self.labels("https://malspark.com/x", name="HN", probed={}),
+                         ([["英語"]], None))
+
+
+class TestMainProbeLang(unittest.TestCase):
+    """--probe-lang でスクリプトの判定が変わる（ネットワークは差し替える）"""
+
+    def run_main(self, label, html, probe=True):
+        root = Path(__file__).resolve().parents[2]
+        post = write_post(
+            f"1. [GGUF にマルウェア](https://malspark.com/blog/malicious-gguf/) ({label})<br>\n")
+        self.addCleanup(os.unlink, post)
+        cwd = os.getcwd()
+        os.chdir(root)
+        self.addCleanup(os.chdir, cwd)
+        out = io.StringIO()
+        with mock.patch.object(check_source_hints, "fetch_page", return_value=html) as f, \
+                redirect_stdout(out):
+            rc = check_source_hints.main((["--probe-lang"] if probe else []) + [str(post)])
+        return rc, out.getvalue(), f
+
+    def test_english_page_labelled_hatena_is_stopped(self):
+        rc, out, _ = self.run_main("はてブ", page("en", EN_BODY))
+        self.assertEqual(rc, 1)
+        self.assertIn("あるべき「はてブ・英語」", out)
+
+    def test_english_label_on_japanese_page_is_stopped(self):
+        rc, out, _ = self.run_main("はてブ・英語", page("ja", JA_BODY))
+        self.assertEqual(rc, 1)
+        self.assertIn("あるべき「はてブ」", out)
+
+    def test_correct_label_passes(self):
+        rc, out, _ = self.run_main("はてブ・英語", page("en", EN_BODY))
+        self.assertEqual(rc, 0, out)
+
+    def test_without_flag_nothing_is_fetched(self):
+        rc, out, f = self.run_main("はてブ", page("en", EN_BODY), probe=False)
+        self.assertEqual(rc, 0, out)
+        f.assert_not_called()
 
 
 class TestSourceTablesOutsideRoot(unittest.TestCase):
