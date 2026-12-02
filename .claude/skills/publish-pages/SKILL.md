@@ -138,7 +138,7 @@ python3 .claude/scripts/check_name_variants.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_lead_paywall.py _posts/{YYYY-MM-DD}-*.md
 ```
 
-`check_lead_paywall.py` が `NG` 行（先頭3本のうち2本以上が会員限定）を出したら、名指しされた会員限定の項目のうちいちばん大きいニュースを1本だけ残して、残りを4本目より後ろへ移し（項目は落とさない。どこへ移すかは curate-news の「記事の並び順」節の流れで決める）、0件になるまで走らせ直す。番号は本文の上からの位置なので、移した項目に合わせて `article_tags` の行、`serendipity` の番号、`follow_ups` の今回の記事番号を付け直す。
+`check_lead_paywall.py` が `NG` 行（先頭3本のうち2本以上が会員限定）を出したら、名指しされた会員限定の項目のうちいちばん大きいニュースを1本だけ残して、残りを4本目より後ろへ移し（項目は落とさない。どこへ移すかは curate-news の「記事の並び順」節の流れで決める）、0件になるまで走らせ直す。番号は本文の上からの位置なので、移した項目に合わせて `article_tags` の行、`serendipity` の番号、`follow_ups` の今回の記事番号を付け直し、`check_article_tags.py` と `check_topic_repeats.py` も走らせ直す（`article_tags` は本数が合っていれば中身がずれていても検査を通り、別の記事にトピックが付いて表示されるので、行の中身が移した項目のものか目で確かめる）。
 
 `check_name_variants.py` が `NG` 行（`「アンソロピック」→「Anthropic」` の形）を出したら、その行の揺れを `→` の後ろの形に書き換え、0件になるまで走らせ直す（`title`・リード・見出し・読みどころのどこに出ても同じ。表は curate-news の `references/names.md` #664）。表の人物と別人の同姓（ジェンスン・フアン以外の「ファン氏」など）を指す NG だけは直さずに残し、終了コード 1 のまま進めてよい。
 

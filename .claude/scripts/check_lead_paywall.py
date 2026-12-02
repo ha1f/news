@@ -16,11 +16,17 @@
 使い方:
   python3 .claude/scripts/check_lead_paywall.py                 # 当日 (JST) の投稿
   python3 .claude/scripts/check_lead_paywall.py _posts/....md ...
-  python3 .claude/scripts/check_lead_paywall.py --summary _posts/*-news.md   # 割合の集計だけ（失敗にしない）
+  python3 .claude/scripts/check_lead_paywall.py --summary $(ls _posts/*-news.md | tail -7)   # 集計だけ（NG を出さない）
 
-終了コード 0 なら、検査した全投稿で先頭3本の会員限定が1本以下。
-最後に「先頭3本の会員限定 X/Y 枠、全体 A/B 本」を出す（#731 の受け入れ条件の確認用）。
+終了コード 0 なら、検査した全投稿で先頭3本の会員限定が1本以下（`--summary` でも
+ファイルが無ければ 1）。最後に「先頭3本の会員限定 X/Y 枠、全体 A/B 本、先頭3本の
+トピック 平均 N 種」を出す（#731 の受け入れ条件の確認用。トピックは front matter の
+`article_tags` の先頭3行の異なり数で、#386 の話題の幅を見る）。
+
+集計は直近の投稿に絞る。#327 より前（2026-09 中旬まで）の投稿はソース表記に購読の
+属性が無く（`(日経新聞)` 等）、会員限定を少なく数える。
 """
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,6 +37,7 @@ from check_source_hints import items_of  # noqa: E402
 JST = timezone(timedelta(hours=9))
 LEAD = 3
 MAX_PAYWALLED_IN_LEAD = 1
+TAG_ROW_RE = re.compile(r"^\s+-\s*\[(?P<tags>[^\]]*)\]\s*$")
 
 
 def is_paywalled(label) -> bool:
@@ -46,7 +53,29 @@ def flags_of(post: Path):
     return [is_paywalled(label) for _, _, label in items_of(post)]
 
 
+def lead_topics(post: Path):
+    """front matter `article_tags` の先頭3行に出るトピックの集合"""
+    text = post.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return set()
+    rows, inside = [], False
+    for line in text.split("---", 2)[1].split("\n"):
+        if line.startswith("article_tags:"):
+            inside = True
+            continue
+        if inside:
+            m = TAG_ROW_RE.match(line)
+            if not m:
+                break
+            rows.append(m.group("tags"))
+    return {t.strip() for row in rows[:LEAD] for t in row.split(",") if t.strip()}
+
+
 def main(argv):
+    unknown = [a for a in argv if a.startswith("--") and a != "--summary"]
+    if unknown:
+        print(f"不明なオプション: {' '.join(unknown)}", file=sys.stderr)
+        return 2
     summary_only = "--summary" in argv
     args = [a for a in argv if not a.startswith("--")]
     if args:
@@ -59,7 +88,7 @@ def main(argv):
             return 1
 
     ng = 0
-    lead_paid = lead_total = all_paid = all_total = 0
+    lead_paid = lead_total = all_paid = all_total = topic_sum = 0
     for post in posts:
         if not post.is_file():
             print(f"NG {post}: ファイルがありません")
@@ -71,6 +100,7 @@ def main(argv):
         lead_total += len(lead)
         all_paid += sum(flags)
         all_total += len(flags)
+        topic_sum += len(lead_topics(post))
         if sum(lead) > MAX_PAYWALLED_IN_LEAD and not summary_only:
             nums = [str(i + 1) for i, f in enumerate(lead) if f]
             print(f"NG {post}: 先頭{LEAD}本のうち {len(nums)} 本が会員限定（{', '.join(nums)}本目）。"
@@ -81,7 +111,8 @@ def main(argv):
         return f"{a * 100 // b}%" if b else "-"
 
     print(f"先頭{LEAD}本の会員限定 {lead_paid}/{lead_total} 枠（{pct(lead_paid, lead_total)}）、"
-          f"全体 {all_paid}/{all_total} 本（{pct(all_paid, all_total)}）、{len(posts)} 投稿")
+          f"全体 {all_paid}/{all_total} 本（{pct(all_paid, all_total)}）、"
+          f"先頭{LEAD}本のトピック 平均 {topic_sum / max(len(posts), 1):.2f} 種、{len(posts)} 投稿")
     return 1 if ng else 0
 
 

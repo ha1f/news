@@ -13,7 +13,8 @@ from pathlib import Path
 
 import check_lead_paywall as c
 
-FRONT = "---\nlayout: post\ntitle: \"見出し\"\ndate: 2026-12-02\n---\n\nリード。\n\n"
+FRONT = ('---\nlayout: post\ntitle: "見出し"\ndate: 2026-12-02\n'
+         'article_tags:\n  - [ビジネス, 経済]\n  - [ビジネス]\n  - [AI]\n  - [開発]\n---\n\nリード。\n\n')
 
 
 def item(n, label):
@@ -80,6 +81,19 @@ class TestMain(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertNotIn("NG", out)
         self.assertIn("先頭3本の会員限定 2/3 枠", out)
+
+    def test_lead_topics(self):
+        """先頭3行だけを見る（4行目の 開発 は数えない）"""
+        p = post(["日経・会員限定", "Publickey", "Publickey", "Publickey"])
+        self.assertEqual(c.lead_topics(p), {"ビジネス", "経済", "AI"})
+        _, out = run([str(p)])
+        self.assertIn("トピック 平均 3.00 種", out)
+
+    def test_unknown_option_rejected(self):
+        """--sumary のような打ち間違いで検査モードに落ちない"""
+        p = post(["Publickey"])
+        rc, _ = run(["--sumary", str(p)])
+        self.assertEqual(rc, 2)
 
     def test_missing_file_fails(self):
         rc, out = run(["/nonexistent/2026-12-02-news.md"])
