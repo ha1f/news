@@ -74,7 +74,7 @@ def main(argv):
         if sum(lead) > MAX_PAYWALLED_IN_LEAD and not summary_only:
             nums = [str(i + 1) for i, f in enumerate(lead) if f]
             print(f"NG {post}: 先頭{LEAD}本のうち {len(nums)} 本が会員限定（{', '.join(nums)}本目）。"
-                  f"1本まで。最初の1本を残し、残りを{LEAD + 1}本目より後ろに回す")
+                  f"1本まで。いちばん大きいニュースを1本残し、残りを{LEAD + 1}本目より後ろに回す")
             ng += 1
 
     def pct(a, b):
