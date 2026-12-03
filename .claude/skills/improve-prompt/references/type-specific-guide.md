@@ -35,9 +35,9 @@
 
 ## ツール記述 (tool description)
 
-出典: https://www.anthropic.com/engineering/writing-tools-for-agents
+出典: https://www.anthropic.com/research/writing-tools-for-agents （ツール設計・返り値・token 効率）/ https://www.anthropic.com/research/building-effective-agents （ACI・poka-yoke・SWE-bench の原典）
 
-ツールは ACI (Agent-Computer Interface) であり、プロンプト本体と同格以上の改善対象（公式は SWE-bench でプロンプトよりツール改善に時間をかけたと明言）。小さな記述改善が劇的に効く。
+ツールは ACI (Agent-Computer Interface) であり、プロンプト本体と同格以上の改善対象（Building effective agents は SWE-bench でプロンプトよりツール改善に時間をかけたと明言）。小さな記述改善が劇的に効く。
 
 - ツール間の役割が重複せず、どの場面でどれを使うか一意に決まるか（人間のエンジニアが即答できないなら曖昧）
 - 返り値は high-signal か: UUID の羅列でなく意味のある情報を返す。pagination / truncation に妥当なデフォルトを持つ

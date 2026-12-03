@@ -5,6 +5,7 @@ paths:
   - "assets/**"
   - "index.md"
   - "archive.md"
+  - "archive-older.html"
   - "profiles/**"
   - "about.md"
   - "404.html"
