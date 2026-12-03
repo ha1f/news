@@ -124,18 +124,21 @@ article_tags:
 {リード文から始まる本文}
 ```
 
-投稿ファイルを作ったら、まず過去の日付の投稿に載せた URL が混ざっていないかを確かめ（下の `check_repeat_urls.py`）、出た項目は削る（`article_tags` の同じ行も消し、`serendipity` の番号も付け直し、リードや `title` がその記事に触れていれば残った記事で書き直す。本数は10件程度なので1〜2本減っても埋め直さない。候補のサマリーは既出を外して出すので、ここで出るのは選定がサマリーを経由しなかったときだけ）。続けて、各項目の読みどころとソース表記を確認する。読みどころが「読みどころなし」または「出どころの紹介だけ」なら、curate-news の「読みどころ」節に従って記事ページから事実を取り直す（取れなければその項目を差し替え、`article_tags` の同じ位置も付け直す。差し替えた項目が `serendipity` の番号に入っていれば、新しい記事も興味の外から選んだときだけ残し、そうでなければ外す）。ソース表記が1件でも落ちていれば「ソース名と読者向け属性」節に従って補う。いずれも解消してから次へ進む。引数なしで実行すると内部で当日 JST の日付を再計算してしまい、JST 日跨ぎで対象ファイルが見つからず空振り exit 1 になる（ステップ 1 で確定した日付を使い回す方針に反する）ため、確定済みの `{YYYY-MM-DD}` を明示して渡す:
+投稿ファイルを作ったら、まず過去の日付の投稿に載せた URL が混ざっていないかを確かめ（下の `check_repeat_urls.py`）、出た項目は削る（`article_tags` の同じ行も消し、`serendipity` の番号も付け直し、リードや `title` がその記事に触れていれば残った記事で書き直す。本数は10件程度なので1〜2本減っても埋め直さない。候補のサマリーは既出を外して出すので、ここで出るのは選定がサマリーを経由しなかったときだけ）。続けて、各項目の読みどころとソース表記を確認する。読みどころが「読みどころなし」または「出どころの紹介だけ」なら、curate-news の「読みどころ」節に従って記事ページから事実を取り直す（取れなければその項目を差し替え、`article_tags` の同じ位置も付け直す。差し替えた項目が `serendipity` の番号に入っていれば、新しい記事も興味の外から選んだときだけ残し、そうでなければ外す）。ソース表記が1件でも落ちているか、下の `check_source_hints.py` が NG・WARN（一覧に無いサイトの言語）を出したら、curate-news の「ソース名と読者向け属性」節に従って補う・直す。いずれも解消してから次へ進む。引数なしで実行すると内部で当日 JST の日付を再計算してしまい、JST 日跨ぎで対象ファイルが見つからず空振り exit 1 になる（ステップ 1 で確定した日付を使い回す方針に反する）ため、確定済みの `{YYYY-MM-DD}` を明示して渡す:
 
 ```bash
 python3 .claude/scripts/check_repeat_urls.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_topic_repeats.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_article_notes.py _posts/{YYYY-MM-DD}-*.md
-python3 .claude/scripts/check_source_hints.py _posts/{YYYY-MM-DD}-*.md
+python3 .claude/scripts/check_source_hints.py --probe-lang _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_post_titles.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_article_tags.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_tool_artifacts.py _posts/{YYYY-MM-DD}-*.md
 python3 .claude/scripts/check_name_variants.py _posts/{YYYY-MM-DD}-*.md
+python3 .claude/scripts/check_lead_paywall.py _posts/{YYYY-MM-DD}-*.md
 ```
+
+`check_lead_paywall.py` が `NG` 行（先頭3本のうち2本以上が会員限定）を出したら、名指しされた会員限定の項目のうちいちばん大きいニュースを1本だけ残して、残りを4本目より後ろへ移し（項目は落とさない。どこへ移すかは curate-news の「記事の並び順」節の流れで決める）、0件になるまで走らせ直す。番号は本文の上からの位置なので、移した項目に合わせて `article_tags` の行、`serendipity` の番号、`follow_ups` の今回の記事番号を付け直し、`check_article_tags.py` と `check_topic_repeats.py` も走らせ直す（`article_tags` は本数が合っていれば中身がずれていても検査を通り、別の記事にトピックが付いて表示されるので、行の中身が移した項目のものか目で確かめる）。
 
 `check_name_variants.py` が `NG` 行（`「アンソロピック」→「Anthropic」` の形）を出したら、その行の揺れを `→` の後ろの形に書き換え、0件になるまで走らせ直す（`title`・リード・見出し・読みどころのどこに出ても同じ。表は curate-news の `references/names.md` #664）。表の人物と別人の同姓（ジェンスン・フアン以外の「ファン氏」など）を指す NG だけは直さずに残し、終了コード 1 のまま進めてよい。
 

@@ -11,18 +11,26 @@
 属性を優先する（記事ごとの判断ではなく、ドメインからの決定的な導出）。
 ソース定義の無いサイトは、`references/link-languages.md` の一覧に載っていれば
 その言語を使う（はてブ経由の英語サイトが「(はてブ)」と出て日本語に見えるのを防ぐ。#708）。
+どちらにも無いサイトは、一覧が追いつかない（はてブ経由のドメインは毎回違う）ので、
+`--probe-lang` を付けるとリンク先を開いて `<html lang>` と本文のかなで言語を決める（#726）。
+付けないとき（CI）はネットワークを使わず、その項目は投稿元ソースの表記と
+「・英語」を足した表記のどちらも通す（開かずには決められないため）。
 
 使い方:
   python3 .claude/scripts/check_source_hints.py                    # 当日 (JST) の投稿
   python3 .claude/scripts/check_source_hints.py _posts/....md ...
   python3 .claude/scripts/check_source_hints.py --all              # 全投稿（棚卸し用）
+  python3 .claude/scripts/check_source_hints.py --probe-lang _posts/....md  # 一覧に無いサイトを開いて言語を確かめる
 
 終了コード 0 なら、検査した全項目の表記がソース定義と一致している。
 番号付き項目に見えて ITEM_RE に一致しない行は検査から漏れるため、
 `check_article_notes.py` と同じく警告として別途出力する（exit code には影響しない）。
 """
+import gzip
 import re
 import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlparse
@@ -57,6 +65,18 @@ JA_PATH_SEGMENTS = {"ja", "jp", "ja-jp", "ja_jp"}
 LINK_LANG_RE = re.compile(r"^- `(?P<key>[^`]+)`:\s*(?P<lang>\S+)\s*$")
 # 一覧に書ける言語（ソース定義の「リンク先の言語」と同じ語彙）
 LANGUAGES = {"日本語", "英語"}
+# --probe-lang の判定。<html lang> の主タグと、本文（script/style を除く）のかなの数を見る。
+# 日本語のサイトでもテンプレートのまま lang="en" のことがあるので、かなが十分あれば
+# lang より優先して日本語とする。英語のページが日本語を少し引用している程度では届かない数にする
+HTML_LANG_RE = re.compile(r"<html\b[^>]*?\blang\s*=\s*[\"']?(?P<lang>[A-Za-z]+)", re.I)
+META_CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?(?P<cs>[A-Za-z0-9_-]+)", re.I)
+KANA_RE = re.compile(r"[\u3040-\u30ff]")
+KANJI_RE = re.compile(r"[\u4e00-\u9fff]")
+LATIN_RE = re.compile(r"[A-Za-z]")
+KANA_JAPANESE = 50
+LATIN_ENGLISH = 200
+PROBE_BYTES = 600_000
+PROBE_TIMEOUT = 10
 
 
 def _labels(lang: str, access: str):
@@ -161,6 +181,73 @@ def link_languages(by_domain, path: Path = LINK_LANGUAGES):
     return table
 
 
+def detect_language(html: str):
+    """ページの HTML から言語（"日本語" / "英語"）を決める。決められなければ None"""
+    m = HTML_LANG_RE.search(html)
+    lang = m.group("lang").lower() if m else None
+    text = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", html)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    kana = len(KANA_RE.findall(text))
+    if lang == "ja" or kana >= KANA_JAPANESE:
+        return "日本語"
+    if kana or KANJI_RE.search(text):
+        # 英語の lang でも、かなや漢字が混ざるページは引用か日本語のページか決めきれない
+        # （雛形のまま lang="en" で、JS で描く日本語アプリはタイトルの漢字しか見えない）
+        return None
+    if lang == "en":
+        return "英語"
+    if lang is None and len(LATIN_RE.findall(text)) >= LATIN_ENGLISH:
+        return "英語"
+    return None  # 英語・日本語以外の lang（中国語など）や、本文がほぼ無いページ
+
+
+def fetch_page(url: str) -> str:
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; news-source-hints-check)",
+        "Accept-Language": "ja,en;q=0.8",
+    })
+    with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT) as res:
+        raw = res.read(PROBE_BYTES)
+        charset = res.headers.get_content_charset()
+        if res.headers.get("Content-Encoding", "").lower() == "gzip":
+            # 圧縮を求めていなくても gzip で返すサーバがある。途中で切った分は捨てる
+            try:
+                raw = gzip.decompress(raw)[:PROBE_BYTES]
+            except (OSError, EOFError, gzip.BadGzipFile):
+                pass
+    if not charset:
+        m = META_CHARSET_RE.search(raw[:4096])
+        charset = m.group("cs").decode("ascii") if m else "utf-8"
+    try:
+        return raw.decode(charset, "replace")
+    except LookupError:
+        return raw.decode("utf-8", "replace")
+
+
+def probe_languages(urls, fetch=None):
+    """{URL: (言語 or None, 決められなかった理由 or None)} を返す"""
+    def one(url):
+        try:
+            html = (fetch or fetch_page)(url)
+        except Exception as e:  # 403・タイムアウト・TLS など、開けない理由は問わない
+            return url, (None, f"開けません: {e}")
+        lang = detect_language(html)
+        return url, (lang, None if lang else "言語を決められません")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return dict(pool.map(one, sorted(set(urls))))
+
+
+def looks_japanese(url: str) -> bool:
+    """開かなくても日本語と決められる URL（日本語版のページ・.jp のサイト）"""
+    return is_japanese_locale(url) or _host(url).endswith(".jp")
+
+
+def is_unlisted(url: str, by_domain, by_link) -> bool:
+    """リンク先がソース定義の記事ドメインにも言語の一覧にも無いサイトか"""
+    host = _host(url)
+    return not any(_host_matches(host, d) for d in list(by_domain) + list(by_link or {}))
+
+
 def items_of(post: Path):
     """投稿本文の記事項目を (見出し, URL, ソース表記) で返す。表記が無ければ None"""
     text = post.read_text(encoding="utf-8")
@@ -208,6 +295,29 @@ def expected_text(name: str, labels) -> str:
     return "・".join([name] + (["/".join(labels)] if labels else []))
 
 
+def accepted_labels(url, name, by_name, by_domain, by_link, probed=None):
+    """その項目に通すラベルの候補と、言語を決められなかった理由（決まったか対象外なら None）を返す。
+
+    一覧に無いサイトで、投稿元ソースの表記が日本語（言語を付けない）の項目だけ、
+    リンク先の言語で「・英語」が付くかが変わる。開いて決めた言語があればそれだけを通し、
+    無ければ（CI・開けないページ）どちらも通す。
+    """
+    want = resolve(url, name, by_name, by_domain, by_link)
+    if want is None or any(x in LANGUAGES for x in want) or not is_unlisted(url, by_domain, by_link):
+        return [want], None
+    if looks_japanese(url):
+        return [want], None
+    english = ["英語"] + want
+    if probed is None:
+        return [want, english], None
+    lang, reason = probed.get(url, (None, "開いていません"))
+    if lang == "英語":
+        return [english], None
+    if lang == "日本語":
+        return [want], None
+    return [want, english], reason
+
+
 def main(argv):
     by_name, by_domain = source_tables()
     if by_name is None:
@@ -226,6 +336,18 @@ def main(argv):
         if not posts:
             print(f"{today} の投稿がありません（_posts/{today}-*.md）", file=sys.stderr)
             return 1
+
+    probed = None
+    if "--probe-lang" in argv:
+        urls = []
+        for post in posts:
+            if not post.is_file():
+                continue
+            for _title, url, label in items_of(post):
+                name = ALIASES.get((label or "").split("・")[0].strip(), (label or "").split("・")[0].strip())
+                if name in by_name and len(accepted_labels(url, name, by_name, by_domain, by_link, {})[0]) > 1:
+                    urls.append(url)
+        probed = probe_languages(urls)
 
     checked = failures = warned = 0
     for post in posts:
@@ -246,17 +368,22 @@ def main(argv):
                 failures += 1
                 continue
             got = [x.strip() for p in parts[1:] for x in p.split("/")]
-            want = resolve(url, name, by_name, by_domain, by_link)
-            if got != want:
+            wants, unsure = accepted_labels(url, name, by_name, by_domain, by_link, probed)
+            if got not in wants:
+                should = " か ".join(f"「{expected_text(parts[0], w)}」" for w in wants)
                 print(f"NG {post.name}: ソース表記が定義と違う "
-                      f"（{title} — いま「{label}」/ "
-                      f"あるべき「{expected_text(parts[0], want)}」）")
+                      f"（{title} — いま「{label}」/ あるべき{should}）")
                 failures += 1
+            elif unsure:
+                warned += 1
+                print(f"WARN {post.name}: 一覧に無いサイトの言語を確かめられない"
+                      f"（{unsure}）。開いて英語なら「・英語」を付ける （{title} — {url}）")
         for line in malformed_lines_of(post):
             warned += 1
             print(f"WARN {post.name}: 番号付き項目に見えるが検査できない行 「{line.strip()}」")
 
-    print(f"検査 {checked} 件 / 不一致 {failures} 件 / 検査できない行 {warned} 件")
+    print(f"検査 {checked} 件 / 不一致 {failures} 件 / 警告 {warned} 件"
+          + (f" / リンク先を開いた {len(probed)} 件" if probed is not None else ""))
     return 1 if failures or checked == 0 else 0
 
 
