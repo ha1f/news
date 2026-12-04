@@ -91,6 +91,20 @@ $ui-border-color: #8d8d8d; // 背景 #fdfdfd と 3.26:1
   word-break: keep-all;
 }
 
+// トップの各日のトピック名はリンク (#737)。7日分 × 数個が並ぶので本文リンクの青にはせず
+// 補助テキストの色のまま、部品の枠線の色の下線で「押せる」ことだけを示す
+.post-list .archive-item-tags a {
+  color: $grey-color;
+  text-decoration: underline;
+  text-decoration-color: $ui-border-color;
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    color: $brand-color;
+    text-decoration-color: currentColor;
+  }
+}
+
 .archive-item-date {
   font-size: $base-font-size * 0.8125;
   color: $grey-color;
@@ -630,6 +644,16 @@ $ui-border-color: #8d8d8d; // 背景 #fdfdfd と 3.26:1
 
   .archive-item-tags {
     color: #8b949e;
+  }
+
+  .post-list .archive-item-tags a {
+    color: #8b949e;
+    text-decoration-color: #7a7a7a;
+
+    &:hover {
+      color: #58a6ff;
+      text-decoration-color: currentColor;
+    }
   }
 
   .archive-item-date {
