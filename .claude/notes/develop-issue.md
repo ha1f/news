@@ -75,6 +75,7 @@ playwright screenshot --browser chromium --full-page \
   - 止めるときに `pkill -f "http.server <port>"` を他のコマンドと同じ Bash 呼び出しに並べない。パターンがその呼び出し自身の `bash -c` のコマンドラインにも一致して、シェルごと落ちる（実測 2026-10-16: exit 144 で、同じ行の `git commit && git push` が走らなかった）。起動時に `echo $! > <scratchpad>/srv.pid` で PID を残し、`kill "$(cat <scratchpad>/srv.pid)"` で止める。PID を残し忘れたら `pkill -f "[h]ttp.server <port>"` と書けば自分のコマンドラインには一致しない（実測 2026-10-18）
 - Node の API を直接使う場合、dark mode は `browser.newContext({ colorScheme })` か `browser.newPage({ colorScheme })` で。`context.newPage({ colorScheme })` は**黙って無視される**（実測）
 - Node の API で幅を指定するキーは `viewport`。**`viewportSize` は黙って無視され 1280 幅になる**（Python 版のキー名。実測 2026-09-22: `newContext({viewportSize:{width:375,...}})` → `window.innerWidth` 1280 / `newContext({viewport:{width:375,...}})` → 375）。同じ `newContext` で `colorScheme` のほうは効くので、dark だけ合っていて幅が違う絵を撮ってしまう
+- `archive.html?tag=<トピック>` の絞り込みを Playwright で確かめるとき、「表示中の `li[data-tags]` が全部そのトピックを含む」で判定すると偽の失敗になる。日の行は、記事単位でそのトピックの見出しを持つときのほかに、職種別フィードの同じトピックの記事を差し込んだとき（`.archive-profile-extra`、#585）も残り、その行の `data-tags` にはトピックが入っていない（実測 2026-12-04 #737 の公開後確認: `?tag=セキュリティ` で表示 499 行のうち 19 行がこれ）。判定は「行内に `[data-tags*=<トピック>]` か `.archive-profile-extra` がある」で行う
 
 ### CI の screenshot artifact を取る
 
