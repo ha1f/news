@@ -19,8 +19,11 @@ layout: default
       <span class="post-meta">{{ post.date | date: date_format }}</span>
       {%- comment -%}その日のトピックを日付の隣に出す。上位3本はキュレーション順のため
       ほぼ毎日 AI で埋まり、畳んだ状態では他分野の記事が在ることが伝わらない (#386)。
-      archive.html が同じ位置で使っている .archive-item-tags をそのまま再利用する{%- endcomment -%}
-      {%- if post.tags.size > 0 %}<span class="archive-item-tags">{{ post.tags | join: " / " }}</span>{% endif -%}
+      archive.html が同じ位置で使っている .archive-item-tags をそのまま再利用する。
+      各トピックは日別ページの p.post-tags と同じく archive.html?tag= へのリンクにする。
+      トピックで絞れる入口がページ最下部の「トピック別」だけだと、7日分の一覧を送り切るまで
+      目に入ったトピック名から先へ進めない (#737){%- endcomment -%}
+      {%- if post.tags.size > 0 %}<span class="archive-item-tags">{%- for tag in post.tags -%}<a href="{{ '/archive.html' | relative_url }}?tag={{ tag | url_encode }}">{{ tag | escape }}</a>{%- unless forloop.last %} / {% endunless -%}{%- endfor -%}</span>{% endif -%}
       <h3>
         <a class="post-link" href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
       </h3>

@@ -78,13 +78,14 @@ playwright screenshot --browser chromium --full-page \
 
 ### CI の screenshot artifact を取る
 
-push 後はこちらも見る。ローカルで撮るのは1〜2枚だが、CI は5ページ（トップ・最新記事・archive・profiles 一覧・プロファイル1件）× light/dark に、トップだけモバイル幅（375×812）を加えた12枚を撮っている（`jekyll-build-check.yml` の「Screenshot pages」が正）。MCP 経由なら認証込みで取得できる（実測）:
+push 後はこちらも見る。ローカルで撮るのは1〜2枚だが、CI は5ページ（トップ・最新記事・archive・profiles 一覧・プロファイル1件）× light/dark に、トップだけモバイル幅（375×812）を加えた12枚を撮っている（`jekyll-build-check.yml` の「Screenshot pages」が正）。`gh api` の REST で取れる（実測 2026-12-04 #737。組み込みの GitHub MCP は廃止され `mcp__github__actions_*` は無い）:
 
+```bash
+AID=$(gh api repos/ha1f/news/actions/runs/<run id>/artifacts --jq '.artifacts[] | select(.name=="screenshots") | .id')
+gh api repos/ha1f/news/actions/artifacts/$AID/zip > art.zip && unzip -q art.zip -d art
 ```
-mcp__github__actions_list(method=list_workflow_run_artifacts, resource_id=<run id>)
-mcp__github__actions_get(method=download_workflow_run_artifact, resource_id=<artifact id>)
-  → 期限付きの署名 URL が返る。curl でそのまま落として unzip
-```
+
+PNG は Read ツールでそのまま見られる（system の python3 の PIL は `_imaging` が欠けていて import で落ちるので、切り出しに使わない）。
 
 ローカルの Chromium は CI と同じ版ではない（実測 2026-10-25: ローカルは `playwright --version` 1.63.0 / `/opt/pw-browsers` は `chromium-1243`、CI は `PLAYWRIGHT_VERSION: 1.64.1` ピン。Renovate が上げるので CI 側は workflow の値を、ローカルは `playwright --version` と `ls /opt/pw-browsers` を見る）ので、最終確認は artifact のほうが CI の見え方に近い。
 
