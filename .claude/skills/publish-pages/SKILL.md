@@ -35,7 +35,7 @@ TZ=Asia/Tokyo date +%F
 
 以降、このリストの各要素を「対象プロファイル」と呼ぶ。`null` はデフォルトプロファイルを表す。
 
-過去の日付の `pages/` PR がマージされずに open のまま残っていれば（`hold` 付きも含む）、その `_posts/` を作業ツリーに未追跡のまま置いてからステップ2に進む。既出の判定（curate-news のサマリー・ステップ4の `check_repeat_urls.py` / `check_topic_repeats.py`）は作業ツリーの `_posts/` しか見ないので、置かないと人のマージ待ちの日に載せた記事を翌日また載せる（実測 2026-11-13: #647・#649 が未マージのまま、main だけを見た選定に既出 URL 5件と同じ出来事4項目が混ざった）。置いたファイルはステップ5の `git add` の前に消す（`gh` が無ければ PR の一覧は MCP の `list_pull_requests` で取る）:
+過去の日付の `pages/` PR がマージされずに open のまま残っていれば（`hold` 付きも含む）、その `_posts/` を作業ツリーに未追跡のまま置いてからステップ2に進む。既出の判定（curate-news のサマリー・ステップ4の `check_repeat_urls.py` / `check_topic_repeats.py`）は作業ツリーの `_posts/` しか見ないので、置かないと人のマージ待ちの日に載せた記事を翌日また載せる（実測 2026-11-13: #647・#649 が未マージのまま、main だけを見た選定に既出 URL 5件と同じ出来事4項目が混ざった）。置いたファイルはステップ5の `git add` の前に消す:
 
 ```bash
 git fetch origin main
@@ -48,7 +48,7 @@ git status --short _posts/   # 置いたファイルを控える
 
 ### 2. `/curate-news` の実行
 
-キュレーションはコンテキストを大きく消費するので、オーケストレータ自身は実行せず、対象プロファイル1件につき fresh context の subagent を `subagent_type: curate-runner` で1つ、並列に起動する（1件のみの場合も同様）。`curate-runner`（`.claude/agents/curate-runner.md`）はツールを curate-news が使うものに絞った agent で、起動時に読み込むツール定義が減る分、1 本あたり約3割安い（品質は同等。#670）。agent の定義はセッション開始時にしか読まれないので、Agent ツールが `curate-runner` を not found で拒否したときは、配信を止めずに `subagent_type` を付けずに起動する。指示は次のテンプレートの `{name}` と `{YYYY-MM-DD}` を**実値に置換してから**渡す。デフォルトプロファイルには1文目を「`curate-news` スキルを Skill ツールで引数なしで実行する。」に差し替える:
+キュレーションはコンテキストを大きく消費するので、オーケストレータ自身は実行せず、対象プロファイル1件につき fresh context の subagent を `subagent_type: curate-runner` で1つ、並列に起動する（1件のみの場合も同様）。`curate-runner`（`.claude/agents/curate-runner.md`）はツールを curate-news が使うものに絞った agent で、起動時に読み込むツール定義を減らす（費用と品質の実測は `docs/m5-paid-delivery.md`、#670）。Agent ツールが `curate-runner` を not found で拒否したときは（実測 2026-11-18。現行の sub-agents docs は定義の変更を数秒で拾うとしているので、再発したら notes に記録する）、配信を止めずに `subagent_type` を付けずに起動する（その日の subagent はセッションのモデルで動く）。指示は次のテンプレートの `{name}` と `{YYYY-MM-DD}` を**実値に置換してから**渡す。デフォルトプロファイルには1文目を「`curate-news` スキルを Skill ツールで引数なしで実行する。」に差し替える:
 
 > `curate-news` スキルを Skill ツールで `--profile {name}` を `args` に渡して実行する。日付はこの指示で渡した `{YYYY-MM-DD}` を使い、ステップ6で再計算しない。完了したら、ステップ6「結果の保存」で**自分が書き出した**ファイルのフルパスを報告する。`ls` で探さないこと（同じ日付のファイルが他プロファイルの分も並ぶため、自分の出力を判別できない）。
 
@@ -144,11 +144,11 @@ python3 .claude/scripts/check_lead_paywall.py _posts/{YYYY-MM-DD}-*.md
 
 `check_tool_artifacts.py` が「ツール呼び出し構文が残っています」の `NG` 行を出したら（終了コード 1）、その行の `</content>` 等を本文から消し、0件になるまで走らせ直す（同じ日の全プロファイルにまとめて出るので、1本直して終わりにならない。CI の "Check article quality" も全投稿に当てて止める）。
 
-`check_topic_repeats.py` は URL が違っても、同じフィードの直近14日に載せた項目のうち固有名の重なるもの（1項目につき点数順に3件まで）を「要判断」として出す（読みどころが「続報（」で始まる項目は出さない）。モデルが掲載済みヘッドラインを読んで照合するだけでは、前回の掲載が照合範囲に入っていても見落とした（#531）。出た組は今回と前回の読みどころを並べて1組ずつ判断し、curate-news 4a のトピック重複チェックと同じ扱いにする: 同じ出来事で重要な新事実や進展が無ければ項目を削る（後始末は既出 URL と同じ）、あれば読みどころの冒頭に「続報（M/D掲載）。」を足し（M/D は同じ出来事をこのフィードに載せた前回のうち直近の日付）、前回と食い違う事実はどちらが正しいか原文で確かめて書く。別の話題なら何もしない（重なった語が一般名詞や同じ会社名だけの組は多い。終了コード 1 が残るのはそのため）。
+`check_topic_repeats.py` は URL が違っても、同じフィードの直近14日に載せた項目のうち固有名の重なるもの（1項目につき点数順に3件まで）を「要判断」として出す（読みどころが「続報（」で始まる項目は出さない）。出た組は今回と前回の読みどころを並べて1組ずつ判断し、curate-news 4a のトピック重複チェックと同じ扱いにする: 同じ出来事で重要な新事実や進展が無ければ項目を削る（後始末は既出 URL と同じ）、あれば読みどころの冒頭に「続報（M/D掲載）。」を足し（M/D は同じ出来事をこのフィードに載せた前回のうち直近の日付）、前回と食い違う事実はどちらが正しいか原文で確かめて書く。別の話題なら何もしない（重なった語が一般名詞や同じ会社名だけの組は多い。終了コード 1 が残るのはそのため）。
 
-同じスクリプトは「続報の指し先」も出す。読みどころが「続報（M/D掲載）」「続報（起業家 M/D掲載）」で始まる項目のうち、ビルド時のリンク先（名前が無ければ同じフィード、あれば名前のフィードのその日の投稿）に固有名の重なる項目が無いものと、リンク先の投稿が無いもの、表記の形が崩れてリンクにならないもの（全角スペース・名前の後置など）だ（#659。別フィードの日付を名前なしで書くと、リンクは前回の記事が無いページに着く）。出た項目はリンク先の投稿を開いて同じ出来事の見出しを探し、あれば何もしない（表記揺れで点数が届かないだけの組も出る）。無ければ、添えて出る「候補」の表記のうち同じ出来事を載せたものに書き換える（候補はこのフィードの掲載＝名前の無い表記を新しい順に先に、続けて別フィードの掲載を点数順に並べる。curate-news 4a と同じく、名前の無い表記があればその直近を、無ければ別フィードの直近を選ぶ）。候補にも無ければ（候補は直近14日と固有名の重なりだけで探す）、curate-news 4a の掲載済みヘッドラインから前回の日付とフィードを探して同じ規則で書き直す。
+同じスクリプトは「続報の指し先」も出す。読みどころが「続報（M/D掲載）」「続報（起業家 M/D掲載）」で始まる項目のうち、ビルド時のリンク先（名前が無ければ同じフィード、あれば名前のフィードのその日の投稿）に固有名の重なる項目が無いものと、リンク先の投稿が無いもの、表記の形が崩れてリンクにならないもの（全角スペース・名前の後置など）だ（#659）。出た項目はリンク先の投稿を開いて同じ出来事の見出しを探し、あれば何もしない（表記揺れで点数が届かないだけの組も出る）。無ければ、添えて出る「候補」の表記のうち同じ出来事を載せたものに書き換える（候補はこのフィードの掲載＝名前の無い表記を新しい順に先に、続けて別フィードの掲載を点数順に並べる。curate-news 4a と同じく、名前の無い表記があればその直近を、無ければ別フィードの直近を選ぶ）。候補にも無ければ（候補は直近14日と固有名の重なりだけで探す）、curate-news 4a の掲載済みヘッドラインから前回の日付とフィードを探して同じ規則で書き直す。
 
-同じスクリプトは「続報の着地点」も出す（#712）。続報の日付のリンクは、front matter の `follow_ups: {今回の記事番号: 前回の記事番号}` に番号があればリンク先のページの前回の記事に、無ければページの先頭に着く（例: 1本目と4本目が続報なら `follow_ups: {1: 3, 4: 1}`。番号は `serendipity` と同じく本文の上からの位置）。「未指定」と出た項目は、添えて出るリンク先の投稿の記事の候補から前回の記事を選んで書く。候補は固有名の重なりの点数順で、続報は見出しの言い回しが前回と変わることが多いので、最高点が前回の記事とは限らない（2026-11-27 の NVIDIA の出荷停止の前回は、見出しに NVIDIA の無い 11/17 の3本目で、9本目と僅差だった）。読みどころまで読んで同じ出来事の記事を選び、候補に無ければリンク先の投稿を開いて探す。見つからなければ書かない（リンクは今までどおりページの先頭に着く。別の記事を指すより害が小さい）。`NG 続報の着地点` は番号の誤り（リンク先の記事数を超える・続報でない記事の番号・形の崩れ）なので直す。項目を削って番号を詰めたら `follow_ups` の今回の記事番号も詰め、続報の表記（日付・フィード名）を書き換えたらその項目の前回の記事番号を選び直して、走らせ直す。
+同じスクリプトは「続報の着地点」も出す（#712）。続報の日付のリンクは、front matter の `follow_ups: {今回の記事番号: 前回の記事番号}` に番号があればリンク先のページの前回の記事に、無ければページの先頭に着く（例: 1本目と4本目が続報なら `follow_ups: {1: 3, 4: 1}`。番号は `serendipity` と同じく本文の上からの位置）。「未指定」と出た項目は、添えて出るリンク先の投稿の記事の候補から前回の記事を選んで書く。候補は点数順だが、続報は見出しの言い回しが前回と変わることが多いので最高点が前回の記事とは限らない（実例は `check_topic_repeats.py` の docstring）。読みどころまで読んで同じ出来事の記事を選び、候補に無ければリンク先の投稿を開いて探す。見つからなければ書かない（リンクは今までどおりページの先頭に着く。別の記事を指すより害が小さい）。`NG 続報の着地点` は番号の誤り（リンク先の記事数を超える・続報でない記事の番号・形の崩れ）なので直す。項目を削って番号を詰めたら `follow_ups` の今回の記事番号も詰め、続報の表記（日付・フィード名）を書き換えたらその項目の前回の記事番号を選び直して、走らせ直す。
 
 続けて、デフォルトプロファイルの各項目を**予備知識のない読者として上から読み、「誰が・何を」に口で答える**（#371）。他プロファイルの記事から分かったことは使わず、その面の見出しと読みどころだけで答える。答えられない項目は、curate-news の「各記事の見出し」「読みどころ」節に従って主語か固有名詞の説明を補う（字数は増やさず、詳細を削って入れ替える）。
 
@@ -166,7 +166,7 @@ PR タイトル:
 - 1件: `ニュース: {YYYY-MM-DD}`
 - 複数: `ニュース: {YYYY-MM-DD} ({件数}プロファイル)`
 
-PR を作成する。`gh api`（REST）が通らない環境では GitHub MCP ツールで同等の操作を行う（cloud の実行環境にも `gh` は在る。無いのは GraphQL で、`gh pr create` を含む `gh pr` / `gh issue` 系が 403 になる。根拠は `.claude/notes/develop-issue.md` の `gh` の項）。
+PR は `gh api`（REST）で作る。`gh pr create` を含む `gh pr` / `gh issue` 系は GraphQL なので 403（根拠は `.claude/notes/develop-issue.md` の `gh` の項。`gh` が無いときの代替も同じ項）。
 
 ```bash
 gh api -X POST repos/{owner}/{repo}/pulls -f base=main -f head="pages/{ブランチ名}" -f title="{タイトル}" -f body="/curate-news の結果を GitHub Pages にデプロイします。"
@@ -176,7 +176,7 @@ gh api -X POST repos/{owner}/{repo}/pulls -f base=main -f head="pages/{ブラン
 
 ### 6. マージと配信の確認
 
-マージ前に PR の conflict と checks を確認する。conflict は `git merge-tree --write-tree origin/main origin/<head>`（exit 0 で clean）、checks は `jekyll-build-check.yml` の runs 一覧（`gh api "repos/{owner}/{repo}/actions/workflows/jekyll-build-check.yml/runs?per_page=100"` の head_sha ごとの conclusion。`gh` が無ければ MCP の `pull_request_read`(get) で mergeable を、(get_check_runs) で checks を見る。(get_status) は legacy status しか返さず GitHub Actions の checks は空に見えるため使わない）。pending なら `python3 .claude/scripts/wait_for_run.py jekyll-build-check.yml <head の40桁 SHA>` で完了を待つ（ポーリングを手で書かない）。conflict や red があれば直してから次に進む（マージ判定の考え方は review-and-merge スキルのマージ手順を参照）。
+マージ前に PR の conflict と checks を確認する。conflict は `git merge-tree --write-tree origin/main origin/<head>`（exit 0 で clean）、checks は `jekyll-build-check.yml` の runs 一覧（`gh api "repos/{owner}/{repo}/actions/workflows/jekyll-build-check.yml/runs?per_page=100"` の head_sha ごとの conclusion。`repos/{owner}/{repo}/commits/<head の40桁 SHA>/check-runs` でも引ける）。pending なら `python3 .claude/scripts/wait_for_run.py jekyll-build-check.yml <head の40桁 SHA>` で完了を待つ（ポーリングを手で書かない）。conflict や red があれば直してから次に進む（マージ判定の考え方は review-and-merge スキルのマージ手順を参照）。
 
 checks が green になったら、PR を squash マージする。
 
@@ -184,7 +184,7 @@ checks が green になったら、PR を squash マージする。
 gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<40桁の head SHA>
 ```
 
-`gh` が無ければ MCP の `merge_pull_request` で squash マージする。マージの PUT が実行環境の権限確認（auto mode の分類器）に拒否されたら、別の経路や言い回しで通そうとせず（review-and-merge と同じ方針。#605）、下の「どれかが揃わないまま続けられなくなったとき」の手順で PR にコメントして終える（次の evaluate ステージが `publish_state` の stalled を見て回復する）。マージが 502 で返っても実際には通っていることがある。再実行は `405 Merge already in progress` になるので、PR の state ではなく `git fetch origin main` で main の先頭が進んだかを見る（実測 2026-09-29 PR #460: マージ済みなのに `pull_request_read` が 20分以上 `open` のまま、push 起点の pages.yml run も現れなかった）。run が数分経っても現れなければ `actions_run_trigger`(run_workflow, `pages.yml`, ref `main`) で手動デプロイし、`open` のまま残った PR は閉じる（`publish_state` が `running` から戻らないため）。branch の削除は repo 設定（`delete_branch_on_merge: true`）が行うので手動で消さない。
+マージの PUT が実行環境の権限確認（auto mode の分類器）に拒否されたら、別の経路や言い回しで通そうとせず（review-and-merge と同じ方針。#605）、下の「どれかが揃わないまま続けられなくなったとき」の手順で PR にコメントして終える（次の evaluate ステージが `publish_state` の stalled を見て回復する）。マージが 502 で返っても実際には通っていることがある。再実行は `405 Merge already in progress` になるので、PR の state ではなく `git fetch origin main` で main の先頭が進んだかを見る（実測 2026-09-29 PR #460: マージ済みなのに PR の state が 20分以上 `open` のまま、push 起点の pages.yml run も現れなかった）。run が数分経っても現れなければ `gh api -X POST repos/{owner}/{repo}/actions/workflows/pages.yml/dispatches -f ref=main` で手動デプロイし、`open` のまま残った PR は閉じる（`publish_state` が `running` から戻らないため）。branch の削除は repo 設定（`delete_branch_on_merge: true`）が行うので手動で消さない。
 
 マージ後、対応する main のビルド run の完了を待つ:
 
@@ -192,7 +192,7 @@ gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha
 git fetch origin main && python3 .claude/scripts/wait_for_run.py pages.yml "$(git rev-parse origin/main)"
 ```
 
-このスクリプトが SHA の40桁化・run の出現待ち・完了待ちをまとめて面倒を見る（#426。直前の別 run で代用しない）。exit code で分岐する: 0 = success、1 = completed だが failure、2 = SHA を40桁にできない / API に到達できない（`git fetch` し直して再実行）、3 = run が現れない（SHA 違いか workflow が起動していない）、4 = 上限まで待っても未完了。3 なら上段の手動デプロイ（`actions_run_trigger`）に進み、4 なら `--timeout` を延ばして待ち直す（run は在るので手動デプロイを重ねない）。conclusion が failure なら GitHub Pages に壊れた内容がデプロイされている状態なので、原因を直した修正コミットを push するか revert PR を作って自分でマージし、ユーザーに影響と対処を報告する。
+このスクリプトが SHA の40桁化・run の出現待ち・完了待ちをまとめて面倒を見る（#426。直前の別 run で代用しない）。exit code で分岐する: 0 = success、1 = completed だが failure、2 = SHA を40桁にできない / API に到達できない（`git fetch` し直して再実行）、3 = run が現れない（SHA 違いか workflow が起動していない）、4 = 上限まで待っても未完了。3 なら上段の手動デプロイ（`workflows/pages.yml/dispatches`）に進み、4 なら `--timeout` を延ばして待ち直す（run は在るので手動デプロイを重ねない）。conclusion が failure なら GitHub Pages に壊れた内容がデプロイされている状態なので、原因を直した修正コミットを push するか revert PR を作って自分でマージし、ユーザーに影響と対処を報告する。
 
 最後に、配信できたことを機械で確かめる:
 
@@ -200,7 +200,7 @@ git fetch origin main && python3 .claude/scripts/wait_for_run.py pages.yml "$(gi
 python3 .claude/skills/evaluate-and-triage/scripts/check_state.py
 ```
 
-`publish_state` が `idle` でなければ、マージし損ねた `pages/` の PR が残っているので（`publish_prs` に番号が出る）ステップ6の頭に戻る。`pages_build.conclusion` が `success` でなければ、上の段落のとおり直すか revert する。
+`publish_prs` に自分が作った PR（`head_ref` が今回のブランチ）が残っていればステップ6の頭に戻る。`hold` か draft の過去の `pages/` PR（`hold: true` / `draft: true`）は人の預かりなので残っていてよく、それだけで `publish_state` が `running` でも完了とみなす（`check_state.py` は `publish_prs` が空でない限り `idle` を返さない）。`pages_build.conclusion` が `success` でなければ、上の段落のとおり直すか revert する。
 
 `post_in_main` は `_posts/{YYYY-MM-DD}-news.md`（デフォルトプロファイル）だけを見るので、`--profile {name}` 単体で走ったときは false のままになる。そのときは自分が作ったファイルが main に入ったかを直接見る:
 
@@ -216,14 +216,14 @@ git fetch origin main -q && git cat-file -e origin/main:_posts/{YYYY-MM-DD}-news
 
 ### 8. 振り返りと改善
 
-Skill ツールで `reflect-and-improve` を実行する。作成された改善 PR は ready 化する（`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`（`gh` が無ければ `mcp__github__update_pull_request` に `draft: false`。`gh pr ready` は GraphQL なので `gh` が在っても 403。根拠は `.claude/notes/develop-issue.md` の「GraphQL は 403」の項）。次の review-and-merge のレビュー対象になる）。
+Skill ツールで `reflect-and-improve` を実行する。作成された改善 PR は ready 化する（`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`（`gh pr ready` は GraphQL なので 403。根拠は `.claude/notes/develop-issue.md` の「GraphQL は 403」の項）。次の review-and-merge のレビュー対象になる）。
 
 ## 完了条件
 
 無人で走る前提のステージなので、途中で止まっても誰も気づかない。次の3つが揃うまで終わらせない（ステップ6の `check_state.py` がそのまま判定になる）:
 
 - **この run が作った投稿が main に入っている** — 引数なし / `--all-profiles` なら `check_state.py` の `post_in_main` が true。`--profile {name}` 単体なら `_posts/{YYYY-MM-DD}-news-{name}.md` が `origin/main` に在ること（`post_in_main` はデフォルトプロファイルのファイルしか見ないので false のままになる）
-- `publish_state` が `idle`（マージされずに残った `pages/` の PR が無い）
+- `publish_prs` に `hold` / draft でない `pages/` の PR が残っていない（`hold` 付きの過去の PR は人の預かりで、残っていてよい）
 - `pages_build.conclusion` が `success`（サイトに反映済み）
 
 どれかが揃わないまま続けられなくなったときは、何がどこまで進んだかを `pages/` の PR にコメントで残して終える（止まったこと自体は次のステージが `publish_state` で機械検知するので、残すのは人が読む経緯でよい）。
