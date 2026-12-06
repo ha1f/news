@@ -371,6 +371,54 @@ class TestProbeLanguages(unittest.TestCase):
         self.assertIn("403", got["https://broken.example/"][1])
 
 
+class TestFetchPage(unittest.TestCase):
+    """リンク先を開く経路は記事ページ取得と同じ UA・同じ robots.txt の照合（週次 audit 2026-12-06）"""
+
+    class FakeResponse:
+        headers = mock.Mock(get_content_charset=lambda: "utf-8", get=lambda *_: "")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, _n=None):
+            return b"<html lang='en'><body>Hello</body></html>"
+
+    def test_robots_denial_raises_without_opening_the_page(self):
+        fetcher = mock.Mock(USER_AGENT="x (compatible; ha1f-news/1.0)")
+        fetcher._robots_allows.return_value = False
+        with mock.patch.object(check_source_hints, "_article_fetcher", return_value=fetcher), \
+                mock.patch.object(check_source_hints.urllib.request, "urlopen") as opened:
+            with self.assertRaises(PermissionError) as ctx:
+                check_source_hints.fetch_page("https://deny.example/a")
+        self.assertIn("robots.txt", str(ctx.exception))
+        opened.assert_not_called()
+        fetcher._robots_allows.assert_called_once_with("https://deny.example/a")
+
+    def test_page_is_opened_with_the_article_fetcher_user_agent(self):
+        fetcher = mock.Mock(USER_AGENT="Mozilla/5.0 (compatible; ha1f-news/1.0; +https://example/)")
+        fetcher._robots_allows.return_value = True
+        with mock.patch.object(check_source_hints, "_article_fetcher", return_value=fetcher), \
+                mock.patch.object(check_source_hints.urllib.request, "urlopen",
+                                  return_value=self.FakeResponse()) as opened:
+            html = check_source_hints.fetch_page("https://ok.example/a")
+        self.assertIn("Hello", html)
+        req = opened.call_args.args[0]
+        self.assertEqual(req.get_header("User-agent"), fetcher.USER_AGENT)
+
+    def test_real_article_fetcher_has_product_token_and_robots(self):
+        root = Path(__file__).resolve().parents[2]
+        cwd = os.getcwd()
+        os.chdir(root)
+        self.addCleanup(os.chdir, cwd)
+        check_source_hints._article_fetcher.cache_clear()
+        fetcher = check_source_hints._article_fetcher()
+        self.assertIn("ha1f-news", fetcher.USER_AGENT)
+        self.assertTrue(callable(fetcher._robots_allows))
+
+
 class TestAcceptedLabels(unittest.TestCase):
     def labels(self, url, name="はてブ", probed=None):
         return accepted_labels(url, name, BY_NAME, BY_DOMAIN, BY_LINK, probed)
