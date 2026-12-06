@@ -15,6 +15,9 @@
 `--probe-lang` を付けるとリンク先を開いて `<html lang>` と本文のかなで言語を決める（#726）。
 付けないとき（CI）はネットワークを使わず、その項目は投稿元ソースの表記と
 「・英語」を足した表記のどちらも通す（開かずには決められないため）。
+リンク先を開くのはフィード外の記事ページの取得なので、記事ページ取得（fetch_article_context.py）と
+同じ UA（製品トークン ha1f-news と連絡先 URL）で取り、同じ robots.txt の照合（製品トークンで、
+名指しの拒否と `*` の両方）に従う。拒否されたページは「開けません」として WARN で通す（週次 audit 2026-12-06）。
 
 使い方:
   python3 .claude/scripts/check_source_hints.py                    # 当日 (JST) の投稿
@@ -26,6 +29,7 @@
 番号付き項目に見えて ITEM_RE に一致しない行は検査から漏れるため、
 `check_article_notes.py` と同じく警告として別途出力する（exit code には影響しない）。
 """
+import functools
 import gzip
 import re
 import sys
@@ -38,6 +42,8 @@ from urllib.parse import parse_qsl, urlparse
 JST = timezone(timedelta(hours=9))
 SOURCES_DIR = Path(".claude/skills/curate-news/references/sources")
 LINK_LANGUAGES = Path(".claude/skills/curate-news/references/link-languages.md")
+# --probe-lang の UA と robots.txt の照合を借りる記事ページ取得スクリプトの置き場
+ARTICLE_SCRIPTS = Path(".claude/skills/curate-news/scripts")
 # 出力で使われてきた表示名のゆれ。正規の表示名はソース定義の「表示名」が正。
 ALIASES = {
     "Hacker News": "HN",
@@ -201,9 +207,20 @@ def detect_language(html: str):
     return None  # 英語・日本語以外の lang（中国語など）や、本文がほぼ無いページ
 
 
+@functools.lru_cache(maxsize=None)
+def _article_fetcher():
+    """記事ページ取得スクリプト（USER_AGENT と _robots_allows を持つ）。読めなければ ImportError"""
+    sys.path.insert(0, str(ARTICLE_SCRIPTS.resolve()))
+    import fetch_article_context
+    return fetch_article_context
+
+
 def fetch_page(url: str) -> str:
+    fetcher = _article_fetcher()
+    if not fetcher._robots_allows(url):
+        raise PermissionError("robots.txt がこの User-Agent の取得を許可していません")
     req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (compatible; news-source-hints-check)",
+        "User-Agent": fetcher.USER_AGENT,
         "Accept-Language": "ja,en;q=0.8",
     })
     with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT) as res:
