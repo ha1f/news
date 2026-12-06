@@ -200,7 +200,7 @@ git fetch origin main && python3 .claude/scripts/wait_for_run.py pages.yml "$(gi
 python3 .claude/skills/evaluate-and-triage/scripts/check_state.py
 ```
 
-`publish_prs` に自分が作った PR（`head_ref` が今回のブランチ）が残っていればステップ6の頭に戻る。`hold` か draft の過去の `pages/` PR（`hold: true` / `draft: true`）は人の預かりなので残っていてよく、それだけで `publish_state` が `running` でも完了とみなす（`check_state.py` は `publish_prs` が空でない限り `idle` を返さない）。`pages_build.conclusion` が `success` でなければ、上の段落のとおり直すか revert する。
+`publish_prs` に自分が作った PR（`head_ref` が今回のブランチ）が残っていればステップ6の頭に戻る。過去の `pages/` PR は publish が触る対象ではない（`hold` / draft は人の預かり、stalled は次の evaluate が回復する）ので、残っていても完了とみなす。`publish_state` では判定しない（`check_state.py` は `publish_prs` が空でない限り `idle` を返さない）。`pages_build.conclusion` が `success` でなければ、上の段落のとおり直すか revert する。
 
 `post_in_main` は `_posts/{YYYY-MM-DD}-news.md`（デフォルトプロファイル）だけを見るので、`--profile {name}` 単体で走ったときは false のままになる。そのときは自分が作ったファイルが main に入ったかを直接見る:
 
@@ -223,7 +223,7 @@ Skill ツールで `reflect-and-improve` を実行する。作成された改善
 無人で走る前提のステージなので、途中で止まっても誰も気づかない。次の3つが揃うまで終わらせない（ステップ6の `check_state.py` がそのまま判定になる）:
 
 - **この run が作った投稿が main に入っている** — 引数なし / `--all-profiles` なら `check_state.py` の `post_in_main` が true。`--profile {name}` 単体なら `_posts/{YYYY-MM-DD}-news-{name}.md` が `origin/main` に在ること（`post_in_main` はデフォルトプロファイルのファイルしか見ないので false のままになる）
-- `publish_prs` に `hold` / draft でない `pages/` の PR が残っていない（`hold` 付きの過去の PR は人の預かりで、残っていてよい）
+- `publish_prs` に自分が作った PR が残っていない（過去の `pages/` PR は上の判定どおり残っていてよい）
 - `pages_build.conclusion` が `success`（サイトに反映済み）
 
 どれかが揃わないまま続けられなくなったときは、何がどこまで進んだかを `pages/` の PR にコメントで残して終える（止まったこと自体は次のステージが `publish_state` で機械検知するので、残すのは人が読む経緯でよい）。
