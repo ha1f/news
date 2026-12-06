@@ -20,7 +20,7 @@ description: "デプロイ済みのニュースサイトをサービスユーザ
 上の実行が失敗したときだけ、データを自分で取得して `--stdin` で渡す。渡す JSON の形は `check_state.py` が stderr に出すヒントに載っている（`pages` は常に null 扱いなので渡さなくてよい）。取得元と、実測で踏んだハマりどころ:
 
 - `post_exists`: `{today}` は `TZ=Asia/Tokyo date +%F`（JST 基準。コンテナは UTC なので素の `date` では1日ずれる）。`git fetch origin main` 後に `git cat-file -e origin/main:_posts/{today}-news.md`（exit 0 なら true。checkout 状態に依存しないよう必ず `origin/main` を直接見る）
-- `pages_build`: REST の `actions/workflows/pages.yml/runs?per_page=1`（workflow を指定しないと repo 全体の run が返って PR の CI run を掴む）
+- `pages_build`: REST の `actions/workflows/pages.yml/runs?per_page=1`（workflow を指定しないと repo 全体の run が返って PR の CI run を掴む）。応答全体ではなく `workflow_runs[0]` の `status`/`conclusion`/`head_sha`/`updated_at` だけを渡す（run が無ければ null。応答全体を渡すと `status` が見つからず、publish が走行中と判定される）
 - `prs` / `issues`: `urllib` で `https://api.github.com/repos/{owner}/{repo}/` の `pulls?state=open&per_page=100` / `issues?state=open&per_page=100` を叩く（`check_state.py` の REST 経路と同じ。proxy が GitHub 認証を注入するので token は要らない）。100件を超えるときは `&page=N` を自分で足して取り直す。`Link` ヘッダ内の URL をそのまま辿ってはいけない（`/repositories/{id}/` 形式で、proxy がこの形を 403 で弾く）
 - `pr_checks`: `prs` に `pages/` 始まりの head ref があるときだけ要る。`actions/workflows/jekyll-build-check.yml/runs?per_page=100` を1回引き、`{head_sha: {status, conclusion, updated_at}}` に畳む（一覧は新しい順なので同じ sha の最初の1件が最新 run）。渡さないと publish が止まっているかを CI の完了時刻から判定できず、PR の `updated_at` だけで見ることになる
 - `comments`: 同じ要領で `issues/{status_issue}/comments?per_page=100&since={前日0時 JST}` を叩く。**`since` は UTC の `Z` 形式で書く**（例 `2026-09-19T15:00:00Z`）。`+09:00` を生で渡すと `+` がスペース扱いになり、GitHub は 422 で弾かず黙って別の時刻として受け取る（実測でカットオフが16時間ずれた）
