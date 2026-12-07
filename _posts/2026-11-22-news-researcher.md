@@ -5,6 +5,7 @@ date: 2026-11-22
 profile: researcher
 tags: [AI, 開発, セキュリティ, 科学, 社会]
 serendipity: [9]
+shared_with_main: {1: 1}
 article_tags:
   - [AI, 科学]
   - [AI, 科学]

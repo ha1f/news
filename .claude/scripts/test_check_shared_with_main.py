@@ -65,7 +65,7 @@ class FixtureTest(unittest.TestCase):
     def test_listed_pair_is_not_pending(self):
         pending, errors, listed = self.run_check(self.PROFILE, "shared_with_main: {1: 1}\n")
         self.assertEqual((pending, errors), ([], []))
-        self.assertEqual([(i, j) for i, _, j, _, _ in listed], [(1, 1)])
+        self.assertEqual([(i, j, w) for i, _, j, _, _, w in listed], [(1, 1, None)])
 
     def test_out_of_range(self):
         _, errors, _ = self.run_check(self.PROFILE, "shared_with_main: {1: 4}\n")
@@ -78,6 +78,19 @@ class FixtureTest(unittest.TestCase):
         _, errors, listed = self.run_check(self.PROFILE, "shared_with_main: {1: 3}\n")
         self.assertEqual(listed, [])
         self.assertTrue(any("1語も重ならない" in e for e in errors), errors)
+
+    def test_shifted_key_needs_review(self):
+        # メインの2本目（Ghostty）と同じ出来事の項目を、ずれた番号でメインの1本目に結んでいる。
+        # 「Anthropic」が重なるので 0 点にならず NG では拾えない
+        items = self.PROFILE + [("Ghostty の libghostty、Anthropic も採用", "端末エンジン", "https://x.example/y")]
+        _, errors, listed = self.run_check(items, "shared_with_main: {4: 1}\n")
+        self.assertEqual(errors, [])
+        self.assertIsNotNone(listed[0][5])
+
+    def test_unmatched_numbered_line_is_ng(self):
+        items = self.PROFILE + [("相対リンクの項目", "サイト内", "/news/2026/12/01/news.html")]
+        _, errors, _ = self.run_check(items)
+        self.assertTrue(any("番号が記事ページとずれる" in e for e in errors), errors)
 
     def test_bad_format(self):
         for front in ("shared_with_main: [1]\n", "shared_with_main: {1:1}\n", "shared_with_main: {1: 1, 1: 2}\n"):
@@ -117,7 +130,7 @@ class RealPostsTest(unittest.TestCase):
         for name in ("2026-12-06-news-engineer.md", "2026-12-06-news-entrepreneur.md", "2026-12-06-news-researcher.md"):
             pending, errors, listed = csm.check(REPO_POSTS / name, self.archive)
             self.assertEqual(errors, [], name)
-            self.assertIn(1, [i for i, _, _, _, _ in listed], name)
+            self.assertIn(1, [i for i, _, _, _, _, _ in listed], name)
 
     def test_threshold_catches_joint_statement(self):
         p = REPO_POSTS / "2026-12-06-news-researcher.md"

@@ -12,8 +12,13 @@ URL の一致に加えて front matter の `shared_with_main: {この投稿の�
     固有名の重なりの点数（`check_topic_repeats.py` と同じ語の取り出しと珍しさ）が MIN_SCORE 以上のもの。
     候補は点数順に MAX_CANDIDATES 件
   - NG: `shared_with_main` の形の崩れ、範囲外の番号（この投稿・メインの記事数を超える）、
-    固有名が1語も重ならない組（項目を削ったり並べ替えたりした後の番号の付け直し漏れで、
-    別の記事に印が付くのを止める）、同じ日のメインが無い
+    固有名が1語も重ならない組、同じ日のメインが無い、番号付きの行の数と照合できた項目の数の
+    食い違い（http で始まらないリンクの項目などがあると、ここでの番号が記事ページの
+    `#article-N` とずれる）
+  - 要確認: 書かれた組のうち、点数が MIN_SCORE 未満か、書かれたメインの番号がその項目の最高点の
+    候補でないもの。項目を削ったり並べ替えたりした後の番号の付け直し漏れは、ずれた先の記事とも
+    固有名が少し重なって 0 点にならないことが多い（backfill の組を1つずらすと 28 組中 9 組が 1.5〜12.4 点）
+    ので、NG だけでは拾えない。表記揺れで点数が低いだけの正しい組（11/25 の ITmedia）も出る
   - 確認: 書かれた組をそのまま並べる（同じ出来事か目で確かめられるように）
 
 閾値は 2026-11-07〜12-07 の職種フィード 124 投稿で測った: MIN_SCORE 6 で要判断は 75 項目
@@ -68,6 +73,9 @@ def parse_shared(text: str) -> tuple[dict[int, int], str | None]:
     return out, None
 
 
+NUMBERED_RE = re.compile(r"^\d+\.\s", re.M)
+
+
 def urls(text: str) -> list[str]:
     return [m.group(2) for m in ITEM_RE.finditer(text)]
 
@@ -76,7 +84,7 @@ def check(post: Path, archive: Archive):
     """(要判断, NG, 確認) を返す。
 
     要判断は (番号, 項目, [(メインの番号, メインの項目, 点数), ...])、NG は説明の文字列、
-    確認は (番号, 項目, メインの番号, メインの項目, 点数)。
+    確認は (番号, 項目, メインの番号, メインの項目, 点数, 要確認の理由 or None)。
     """
     parsed = parse_name(post.name)
     if parsed is None:
@@ -96,6 +104,11 @@ def check(post: Path, archive: Archive):
     main_urls = set(urls(main_text))
     own_items = items(text)
     own_urls = urls(text)
+    body = text.split("\n---", 1)[1] if text.startswith("---") and "\n---" in text else text
+    main_body = main_text.split("\n---", 1)[1] if main_text.startswith("---") and "\n---" in main_text else main_text
+    for label, b, its in (("この投稿", body, own_items), ("メイン", main_body, main_items)):
+        if len(NUMBERED_RE.findall(b)) != len(its):
+            return [], [f"{label}の番号付きの行 {len(NUMBERED_RE.findall(b))} 本のうち、照合できた項目は {len(its)} 本（番号が記事ページとずれる）"], []
 
     # 珍しさは当日を含む直近 IDF_DAYS 日の全フィードで測る（メインと同じ日の語の重なりを見るため当日も入れる）
     corpus = [it for _, it in archive.between(day - timedelta(days=IDF_DAYS), day + timedelta(days=1))]
@@ -120,7 +133,13 @@ def check(post: Path, archive: Archive):
                 f"「{own_items[i - 1]['title']}」/ メイン「{main_items[j - 1]['title']}」"
             )
             continue
-        listed.append((i, own_items[i - 1], j, main_items[j - 1], sc))
+        best = max(range(1, len(main_items) + 1), key=lambda k: (score(own_items[i - 1], main_items[k - 1]), -k))
+        why = None
+        if best != j:
+            why = f"この項目の最高点の候補はメイン {best}本目「{main_items[best - 1]['title']}」"
+        elif sc < MIN_SCORE:
+            why = f"点数が {MIN_SCORE:g} 未満"
+        listed.append((i, own_items[i - 1], j, main_items[j - 1], sc, why))
     for i, it in enumerate(own_items, 1):
         if i in shared or (i <= len(own_urls) and own_urls[i - 1] in main_urls):
             continue
@@ -150,8 +169,12 @@ def main(argv: list[str]) -> int:
             print(f"NG {post}: {e}")
             bad += 1
             continue
-        for i, it, j, m, sc in listed:
-            print(f"メインと同じ出来事 {post.name}:{it['line']} {i}本目「{it['title']}」→ メイン {j}本目「{m['title']}」（点数 {sc:.1f}）")
+        for i, it, j, m, sc, why in listed:
+            head = "要確認 メインと同じ出来事" if why else "メインと同じ出来事"
+            print(f"{head} {post.name}:{it['line']} {i}本目「{it['title']}」→ メイン {j}本目「{m['title']}」（点数 {sc:.1f}）")
+            if why:
+                pend += 1
+                print(f"  {why}。番号の付け直し漏れでないか確かめる（正しい組なら残してよい）")
         for e in errors:
             ng += 1
             print(f"NG {post.name}: {e}")
@@ -161,7 +184,7 @@ def main(argv: list[str]) -> int:
             print(f"  この投稿: {it['note']}")
             for j, m, sc in cands:
                 print(f"  メイン {j}本目（点数 {sc:.1f}）: 「{m['title']}」 {m['note']}")
-    print(f"検査 {len(posts) - bad} 件 / 要判断 {pend} 項目 / NG {ng} 件 / 検査できなかった {bad} 件")
+    print(f"検査 {len(posts) - bad} 件 / 要判断・要確認 {pend} 項目 / NG {ng} 件 / 検査できなかった {bad} 件")
     if bad:
         return 2
     return 1 if pend or ng else 0
