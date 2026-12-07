@@ -102,7 +102,16 @@ layout: default
           {%- endif -%}
         {%- endif -%}
       {%- endfor -%}
-      <div id="main-feed-urls" data-urls="{{ main_hrefs | escape }}" hidden></div>
+      {%- comment -%}
+        shared_with_main（同じ日のメインと同じ出来事を別の URL で載せた記事の番号 → メイン側の番号, #742）は
+        URL の一致では拾えないので、番号を data-items で JS に渡す。<li> に属性を足すと
+        check_article_anchors.py / check_link_domains.py の正規表現から項目が黙って外れるため、ここに置く
+      {%- endcomment -%}
+      {%- assign shared_items = "" -%}
+      {%- for pair in page.shared_with_main -%}
+        {%- assign shared_items = shared_items | append: pair[0] | append: "|" -%}
+      {%- endfor -%}
+      <div id="main-feed-urls" data-urls="{{ main_hrefs | escape }}" data-items="{{ shared_items }}" hidden></div>
     {%- endif -%}
   {%- endif -%}
 
@@ -360,14 +369,21 @@ layout: default
     var mainUrls = mainUrlsEl.getAttribute('data-urls').split('|').filter(function(u) { return u; });
     if (mainUrls.length === 0) mainUrlsEl = null;
   }
+  // URL は違うが同じ出来事としてメインに載っている記事の id（front matter の shared_with_main, #742）
+  var sharedIds = {};
+  if (mainUrlsEl) {
+    (mainUrlsEl.getAttribute('data-items') || '').split('|').forEach(function(n) {
+      if (n) sharedIds['article-' + n] = true;
+    });
+  }
   if (mainUrlsEl && mainUrls && mainUrls.length > 0) {
     var articles = document.querySelectorAll('.post-content li');
     var exclusiveCount = 0;
     for (var i = 0; i < articles.length; i++) {
       var link = articles[i].querySelector('a[href]');
       if (!link || link.hostname === host) continue;
-      var isShared = false;
-      for (var j = 0; j < mainUrls.length; j++) {
+      var isShared = !!sharedIds[articles[i].id];
+      for (var j = 0; !isShared && j < mainUrls.length; j++) {
         if (link.href === mainUrls[j] || link.getAttribute('href') === mainUrls[j]) {
           isShared = true;
           break;

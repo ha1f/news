@@ -6,6 +6,7 @@ profile: engineer
 tags: [AI, 開発, セキュリティ, 社会]
 serendipity: [10]
 follow_ups: {1: 1}
+shared_with_main: {1: 1}
 article_tags:
   - [AI, セキュリティ]
   - [AI, 開発]

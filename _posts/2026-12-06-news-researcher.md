@@ -6,6 +6,7 @@ profile: researcher
 tags: [AI, セキュリティ, 科学, 社会]
 serendipity: [8, 9]
 follow_ups: {1: 1}
+shared_with_main: {1: 1}
 article_tags:
   - [AI, セキュリティ]
   - [AI]

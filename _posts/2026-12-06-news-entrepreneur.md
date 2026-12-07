@@ -6,6 +6,7 @@ profile: entrepreneur
 tags: [AI, セキュリティ, ビジネス, 社会]
 serendipity: [10]
 follow_ups: {1: 9}
+shared_with_main: {1: 1, 5: 9}
 article_tags:
   - [AI, セキュリティ]
   - [ビジネス]
