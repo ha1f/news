@@ -3,8 +3,8 @@
 毎日の自動ループが従う上限と保護対象。各スキルのスクリプトがこの yaml ブロックを読む。ループ自身はこのファイルを変更しない（変更 PR は必ず人間がマージする）。
 
 ```yaml
-max_new_issues_per_day: 3      # PdM（evaluate）の探索的な起票の上限。review の起票は含まない
-open_issue_cap: 10             # open issue（status issue 除く）がこれを超えたらグルーミングのみ。review の起票も数える
+max_new_issues_per_day: 3      # 探索的な起票の上限（evaluate と週次 audit が日単位で共有）。review の保全の起票は含まない
+open_issue_cap: 10             # open issue（status issue と bot の issue を除く。hold は数える）がこれを超えたらグルーミングのみ。review の起票も数える
 quiescence_minutes: 30         # マージ前に PR の最終 commit から置く時間
 auto_merge_mode: enabled       # dry-run（判定コメントのみ）| enabled（自動マージ）
 protected_paths:               # 触れる PR は auto-merge 禁止 → hold を付けて人間に委ねる
@@ -50,4 +50,4 @@ status issue（📊 daily-loop status）へのコメントは1行目を JSON に
 - スクリプトやガードレールは「モデルにできないこと」の仮定。定期的に見直し、不要になった足場は剥がす
 - 利用上限が逼迫しているときは配信（publish-pages）を内部ステージ（develop / review / audit）より優先する。trigger の実行順（README「毎日の自動ループ」の定義表: publish → evaluate → develop → review）は配信を先に置いているが、週次上限の枯渇は日内の順序と無関係に全ステージを落とすため、この順序だけでは配信は守られない（#421 の実測: 9/25 は先頭の publish ごと落ちた）。trigger は human のみ編集できるため、ループが実行中に他ステージを動的に止めることもできない。上限そのものの調整（1日の run 数・コンテキスト量の削減、上限の引き上げ）はオーナー判断（#421）
 
-一次ソース: [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) / [Harness design for long-running apps](https://www.anthropic.com/engineering/harness-design-long-running-apps) / [Building effective agents](https://www.anthropic.com/research/building-effective-agents) / [Context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) / [Skill best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) / [Writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
+一次ソース: [Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) / [Harness design for long-running apps](https://www.anthropic.com/research/harness-design-long-running-apps) / [Building effective agents](https://www.anthropic.com/research/building-effective-agents) / [Context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) / [Skill best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) / [Writing tools for agents](https://www.anthropic.com/research/writing-tools-for-agents)
