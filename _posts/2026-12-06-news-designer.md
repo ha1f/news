@@ -6,6 +6,7 @@ profile: designer
 tags: [AI, 開発, セキュリティ, ビジネス, 科学, デザイン, ハードウェア, 社会]
 serendipity: [10, 11]
 follow_ups: {11: 1}
+shared_with_main: {11: 1}
 article_tags:
   - [デザイン]
   - [AI, デザイン]

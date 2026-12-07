@@ -5,6 +5,7 @@ date: 2026-11-10
 profile: engineer
 tags: [AI, 開発, セキュリティ, 社会]
 serendipity: [10, 11]
+shared_with_main: {2: 3}
 article_tags:
   - [AI]
   - [AI]

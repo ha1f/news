@@ -5,6 +5,7 @@ date: 2026-11-26
 profile: entrepreneur
 tags: [AI, セキュリティ, ビジネス, 経済, 社会]
 serendipity: [10]
+shared_with_main: {9: 1}
 article_tags:
   - [AI, ビジネス]
   - [ビジネス]
