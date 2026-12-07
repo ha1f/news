@@ -38,6 +38,7 @@ def violations(text: str, head: str | None):
     """投稿1本の枠のうち看板のトピックを持つものを (番号, 見出し) で返す（純関数）"""
     if not head:
         return []
+    # article_tags の書式崩れや欠落は picks が [] を返して素通しする（check_article_tags.py が先に落とす）
     return [(n, title) for n, tags, title in picks(text) if head in tags]
 
 
@@ -51,6 +52,9 @@ def main(argv=None, root: Path = ROOT):
         m = POST_NAME_RE.match(path.name)
         if not m:
             continue  # メインフィード（*-news.md）は対象外
+        if not path.exists():
+            print(f"{path} が無い", file=sys.stderr)
+            return 2
         page = root / "profiles" / f"{m.group('profile')}.md"
         if not page.exists():
             print(f"WARN {path}: 配信ページ {page.relative_to(root)} が無いので検査しない")

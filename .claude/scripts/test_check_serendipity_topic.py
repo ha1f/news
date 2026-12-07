@@ -84,6 +84,11 @@ class MainTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("WARN", out)
 
+    def test_missing_post_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc, _ = self.run_main("2026-12-06-news-researcher.md")
+        self.assertEqual(rc, 2)
+
     def test_no_args(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cst.main([], root=self.root), 2)
