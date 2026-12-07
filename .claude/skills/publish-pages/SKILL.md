@@ -143,7 +143,7 @@ python3 .claude/scripts/check_shared_with_main.py _posts/{YYYY-MM-DD}-*.md
 
 `check_lead_paywall.py` が `NG` 行（先頭3本のうち2本以上が会員限定）を出したら、名指しされた会員限定の項目のうちいちばん大きいニュースを1本だけ残して、残りを4本目より後ろへ移し（項目は落とさない。どこへ移すかは curate-news の「記事の並び順」節の流れで決める）、0件になるまで走らせ直す。番号は本文の上からの位置なので、移した項目に合わせて `article_tags` の行、`serendipity` の番号、`follow_ups` の今回の記事番号、`shared_with_main` の番号（メインを動かしたら値も）を付け直し、`check_article_tags.py` と `check_topic_repeats.py` も走らせ直す（`article_tags` は本数が合っていれば中身がずれていても検査を通り、別の記事にトピックが付いて表示されるので、行の中身が移した項目のものか目で確かめる）。
 
-`check_serendipity_topic.py` が `NG` 行（職種フィードの `serendipity` に、配信ページの `topics` の先頭のトピックを `article_tags` に持つ記事が入っている #718）を出したら、その番号を `serendipity` から外す（記事は残す。看板のトピックの記事なのでフィードの中身としては合っている）。先に `article_tags` の行がその記事の中身に合っているかを確かめ、付け違いならタグのほうを直す。`serendipity` が空になったら行ごと消す。0件になるまで走らせ直す。
+`check_serendipity_topic.py` が `NG` 行（職種フィードの `serendipity` に、配信ページの `topics` の先頭のトピックを `article_tags` に持つ記事が入っている #718）を出したら、その番号を `serendipity` から外す（記事は残す。看板のトピックの記事なのでフィードの中身としては合っている）。タグは記事の主題だけで決まるので、検査を通すためにタグを外さない（外すとその記事が看板のトピックの絞り込みから漏れる）。`serendipity` が空になったら行ごと消す。0件になるまで走らせ直す。
 
 `check_name_variants.py` が `NG` 行（`「アンソロピック」→「Anthropic」` の形）を出したら、その行の揺れを `→` の後ろの形に書き換え、0件になるまで走らせ直す（`title`・リード・見出し・読みどころのどこに出ても同じ。表は curate-news の `references/names.md` #664）。表の人物と別人の同姓（ジェンスン・フアン以外の「ファン氏」など）を指す NG だけは直さずに残し、終了コード 1 のまま進めてよい。
 
