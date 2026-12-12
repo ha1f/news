@@ -20,7 +20,7 @@ merge 済みの PR に紐づく issue だけを各条件のエージェントに
 ## 準備
 
 - eval.yaml は `templates/eval.yaml` をコピーして作り、repo 固有の部分を埋める。`own-principles` の中身は使う人が書く
-- `claude -p` を条件ごとの HOME で動かすので、ログインを環境変数で渡す。ユーザーに `claude setup-token` を実行してもらい、出た token を `CLAUDE_CODE_OAUTH_TOKEN` に入れてもらう（token の値を自分で扱わない）。MCP（Confluence・Figma）は `mcp_config` に渡す設定で認証できる形（token を env から読む形）にする
+- `claude -p` を条件ごとの HOME で動かす。macOS では HOME を分けてもキーチェーンのログインが使われるので、`claude auth status` がログイン済みならそのまま動く。切れていたら、ユーザーに `claude auth login` か、`claude setup-token` で出た token を `CLAUDE_CODE_OAUTH_TOKEN` に入れてもらう（ログインと token の値はユーザーが扱う）。MCP（Confluence・Figma）は `mcp_config` に渡す設定で認証できる形にする
 - 以降のコマンドは `python3 -I <この skill>/scripts/eval.py <command> --config <eval.yaml> --out <出力ディレクトリ>`。出力ディレクトリは `eval-runs/<日付>` にし、再開するときは同じものを渡す。各段階は出力ファイルがあれば飛ばすので、何度実行してもよい
 
 ## 段階

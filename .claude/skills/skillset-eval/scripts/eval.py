@@ -302,6 +302,7 @@ def cmd_homes(cfg, paths, args):
         home = variant_home(paths, v)
         ready = home / ".skillset-eval-ready"
         if ready.exists() and not args.force:
+            record[v["name"]] = json.loads(ready.read_text())
             log(f"{v['name']}: home ready")
             continue
         home.mkdir(parents=True, exist_ok=True)
@@ -365,7 +366,7 @@ def write_settings(path):
 
 def cmd_doctor(cfg, paths, args):
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") and not os.environ.get("ANTHROPIC_API_KEY"):
-        print("WARN: CLAUDE_CODE_OAUTH_TOKEN is not set. Variant HOMEs have no login of their own; run `claude setup-token` and export it.")
+        print("note: no CLAUDE_CODE_OAUTH_TOKEN; variant HOMEs rely on the login in the OS keychain (`claude auth status`).")
     settings = write_settings(paths.work / "settings.json")
     probe = ("Answer in one JSON line with keys skills (names of skills you can invoke with the Skill tool), "
              "mcp (MCP server name prefixes you have), user_claude_md (true if you see user-level CLAUDE.md instructions).")

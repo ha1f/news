@@ -10,7 +10,7 @@
 - スキルセットの多くは `~/.claude/skills/...` のような固定のパスを前提にしているので、プロジェクト単位では入らない。HOME ごと分ければ、本来の入れ方のまま試せる
 - `home_links` に書いたもの（既定は `Library`・`.gitconfig`・`.config/gh`・`.ssh`）だけは本物の HOME へ symlink する。ビルドのキャッシュ・シミュレータ・GitHub の認証を共有するため
 
-Claude Code のログインは HOME ごとに別なので、`CLAUDE_CODE_OAUTH_TOKEN` を環境変数で渡す。
+Claude Code のログインは、macOS ではキーチェーンにあるので HOME を分けても共有される。キーチェーンを使えない環境では `CLAUDE_CODE_OAUTH_TOKEN` を環境変数で渡す。
 
 ## 条件の書き方
 
