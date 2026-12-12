@@ -96,6 +96,11 @@ class DrawTest(unittest.TestCase):
         for axis in ("drive", "structure", "ending", "name"):
             self.assertEqual(pick(fixed, axis), pick(free, axis))
 
+    def test_fixed_accepts_japanese_label(self):
+        by_id = draw(AXES, CATALOG, 4, 5, fixed={"distance": "群れ"})
+        by_label = draw(AXES, CATALOG, 4, 5, fixed={"主役と読者の距離": "群れ"})
+        self.assertEqual(by_id, by_label)
+
     def test_fixed_option_must_fit_age(self):
         with self.assertRaises(ValueError):
             draw(AXES, CATALOG, 3, 42, fixed={"voice": "語り手なし"})

@@ -82,13 +82,15 @@ def pick_exemplars(catalog, band, structure, rng):
 
 
 def draw(axes_data, catalog, age, seed, temperature=1.0, fixed=None):
-    """企画カードを dict で返す（純関数）。fixed は {軸id: 選択肢id}。"""
-    fixed = fixed or {}
+    """企画カードを dict で返す（純関数）。fixed は {軸id または軸の日本語名: 選択肢id}。"""
     band = band_for_age(age, axes_data["bands"])
     known = {a["id"] for a in axes_data["axes"]}
+    alias = {a["label"]: a["id"] for a in axes_data["axes"]}
+    fixed = {alias.get(k, k): v for k, v in (fixed or {}).items()}
     unknown = set(fixed) - known
     if unknown:
-        raise ValueError(f"知らない軸: {', '.join(sorted(unknown))}（軸: {', '.join(sorted(known))}）")
+        names = ", ".join(f"{a['id']}（{a['label']}）" for a in axes_data["axes"])
+        raise ValueError(f"知らない軸: {', '.join(sorted(unknown))}（軸: {names}）")
     picks = []
     for axis in axes_data["axes"]:
         options = axis_options(axis, band, catalog)
