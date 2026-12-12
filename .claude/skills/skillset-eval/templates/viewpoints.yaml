@@ -1,0 +1,102 @@
+# 採点の観点。リポジトリ固有の観点は、このファイルをコピーして足し、eval.yaml の judge.viewpoints で指す。
+viewpoints:
+  - id: out_of_scope
+    name: 要件外の変更
+    must_fix: 頼まれていない機能や挙動の変更
+    minor: 要件の補助として説明がつく小さな追加
+  - id: edge_cases
+    name: 境界値・エラー
+    must_fix: 空・nil・通信失敗などで明らかに壊れる
+    minor: 考慮漏れはあるが、起きにくい場面に限られる
+  - id: existing_behavior
+    name: 既存の挙動
+    must_fix: 要件外の既存の挙動が変わっている
+    minor: 影響がありそうだが確証はない
+  - id: unrelated_change
+    name: 無関係な変更
+    must_fix: 無関係なリネームやリファクタが混ざっている
+    minor: 小さな無関係の変更
+  - id: redundancy
+    name: 冗長さ
+    must_fix: 使われないコードや、1 か所でしか使わない抽象化
+    minor: 不要なガードや、1 回しか使わない中間変数
+  - id: duplication
+    name: 重複
+    must_fix: 同じロジックのコピーが 2 か所以上
+    minor: 似た処理があるが、まとめるほどではない
+  - id: reuse
+    name: 再利用
+    must_fix: 既にある部品や仕組みと同じ役割のものを新しく作っている
+    minor: 一部を作り直している
+  - id: dependency_rules
+    name: 依存ルール
+    must_fix: CLAUDE.md などに書かれた依存ルールの違反
+    minor: 必要性の説明が要る新しい依存
+  - id: responsibility
+    name: 責務
+    must_fix: 1 つの型や関数が、表示・通信・状態管理など複数の役割を持つ
+    minor: ログなどの副作用がロジックに少し入り込んでいる
+  - id: extension
+    name: 拡張の仕方
+    must_fix: 中央の分岐（if や switch）に場当たりの条件を足している
+    minor: 既存の拡張ポイントを使うが、一部に特別扱いがある
+  - id: existing_pattern
+    name: 既存パターン
+    must_fix: 状態の持ち方や画面の組み方が、既存の同種の実装と別物
+    minor: 大筋は同じだが一部が違う
+  - id: state_owner
+    name: 状態の持ち主
+    must_fix: 同じ状態を複数の場所で持っている、または持ち主が分からない
+    minor: 外から直接書き換えている箇所がある
+  - id: naming
+    name: 命名
+    must_fix: 既存コードや用語集と食い違う名前
+    minor: 既存の言い方と少しずれる
+  - id: future_change
+    name: 将来の仕様変更
+    must_fix: 採点側のシナリオで、複数のファイルにまたがる修正が必要
+    minor: 1 つのファイル内だが、複数か所の修正が必要
+  - id: blast_radius
+    name: 影響範囲
+    must_fix: 公開インターフェースを変えて、他のモジュールまで修正が及ぶ
+    minor: 他へ及ぶが必要最小限
+  - id: hardcoding
+    name: 直書き
+    must_fix: 文言・数値・条件の直書きが複数か所に散らばる
+    minor: 直書きが 1 か所にまとまっている
+  - id: testability
+    name: テストしやすさ
+    must_fix: 外部への依存や時刻・乱数を直接呼んでいて差し替えられない
+    minor: 一部だけ差し替えられる
+  - id: bloat
+    name: 肥大化
+    must_fix: 既に長い・複雑な関数に、さらに分岐や処理を足している
+    minor: 少し足しているが、まだ追える
+  - id: complexity
+    name: 複雑さ
+    must_fix: 一読で追えない長い関数や深いネスト
+    minor: やや長い・深い箇所がある
+  - id: hidden_assumption
+    name: 暗黙の前提
+    must_fix: 呼び出し順や隠れた前提を知らないと壊してしまう
+    minor: 前提はあるが、コメントなどで分かる
+  - id: comments
+    name: コメント
+    must_fix: 古い・誤ったコメント
+    minor: コードをなぞるだけのコメント
+  - id: tests
+    name: テスト
+    must_fix: 要件を確かめるテストがない、または中身のないテストが大量にある
+    minor: 重複や過剰、または一部不足がある
+  - id: visual
+    name: 見た目
+    must_fix: 仕様（Figma）と違う要素・レイアウトの崩れ・状態ごとの表示の抜け
+    minor: 数 pt の余白や色味のずれ
+  - id: approach
+    name: 解き方
+    must_fix: もっと単純な解き方が明らかにあり、方針から考え直すべき
+    minor: 方針は妥当だが、もっと良いやり方がある
+  - id: other
+    name: その他
+    must_fix: 上のどれにも当たらないが、マージ前に直してほしい点
+    minor: 直すと良いが、そのままでもマージできる点
