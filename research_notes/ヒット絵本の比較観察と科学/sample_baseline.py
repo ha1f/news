@@ -4,16 +4,23 @@
 規則（売上を一切見ない）:
   母集団 = NDL 所蔵の図書で、国立国会図書館分類 NDLC が Y17「絵本（低学年および幼児用）」のもの
            （翻訳絵本は Y18 に分かれる。https://www.ndl.go.jp/file/data/catstandards/classification_subject/ndlc/ndlc_y.pdf）
-  新しい層 = 2009・2013・2017・2021・2024 年の 3・7・11 月刊（書誌の出版年月がその月のもの）
-  古い層   = 1966・1972・1978・1985 年刊（この時代の書誌は月がないことが多いので年単位）
+  対象年月 = 2009・2013・2017・2021・2024 年の 3・7・11 月刊（書誌の出版年月がその月のもの）
+  古い時代（1960〜80 年代）の対照は作れなかった: 年単位で Y17 を引くと先頭 500 件がペルシア語などの外国語児童書と
+  「児童図書」という仮タイトルの簡易書誌で埋まり（1966 年: 500 件中、日本語の題の読みがあるのは 4 件）、NOT 演算子も
+  言語指定も SRU が受け付けない。OpenSearch の NDC 726.6 で引くと件数は少なく（1972 年 20 件）、後年の刷を記録した
+  書誌（＝売れ続けた本）に偏る。OLD は空にしてある（fetch_old の試行コードは残す）。
   除外     = 読みなし / 日本語でない / 翻訳・翻案（責任表示に「訳」）/ 新装版・改訂版・復刊・大型版など /
              刷次つきで初版が別年 / キャラクター商品（ディズニー・アニメ等の版権物と、ヒット群のシリーズ）/
              セット・全集・ぬりえ / 自費出版系の版元・著者の個人出版・図書館や団体など商業出版でない発行者 /
              新しい層で ISBN なし
-  抽出     = 除外後の候補を sha1(seed:書誌URI) の昇順に並べ、年ごとに先頭から k 件（手作業の除外は繰り上げ）
+  抽出     = 除外後の候補を sha1(seed:書誌URI) の昇順に並べ、年ごとに先頭から 20 件。
+             手作業で除外した 9 件（MANUAL_EXCLUDE: 外国の昔話の再話・旧作の再刊・版権物・アンソロジー）は繰り上げ
+  実行結果（2026-12-12）: 候補数 2009 年 190 / 2013 年 160 / 2017 年 231 / 2021 年 233 / 2024 年 230
 
-SRU は 1 クエリで先頭 500 件までしか返さないため、500 件を超えるときは出版者で分割して取り直す
-（「AND publisher=X」と「NOT publisher=X」は必ず相補的なので漏れも重複もない）。
+SRU は 1 クエリで先頭 500 件までしか返さない（startRecord=501 以降は不正なクエリ扱い）。月単位のクエリにしたのは
+このためで、今回の 15 クエリはすべて 500 件未満だった。fetch() には 500 件を超えたとき出版者で分割する処理を書いたが、
+NDL SRU は NOT を受け付けない（illegal query syntax）ので、その処理は実際には使えない。500 件を超えたら警告を見て
+月をさらに分けること。
 
 使い方:
   python3 sample_baseline.py fetch  FRAMEDIR     # NDL から取得（遅い: 1 回 20〜60 秒、429 で再試行）
@@ -24,8 +31,8 @@ import hashlib, json, os, random, re, sys, time, urllib.parse, urllib.request
 BASE = ('https://ndlsearch.ndl.go.jp/api/sru?operation=searchRetrieve&version=1.2'
         '&recordSchema=dcndl&recordPacking=xml')
 RECENT = {2009: [3, 7, 11], 2013: [3, 7, 11], 2017: [3, 7, 11], 2021: [3, 7, 11], 2024: [3, 7, 11]}
-OLD = [1966, 1972, 1978, 1985]
-K_RECENT, K_OLD = 10, 12
+OLD = []          # 試したが使えなかった: [1966, 1972, 1978, 1985]
+K_RECENT, K_OLD = 20, 12
 SEED = 20261212
 SPLIT_PUBS = ['小学館', '講談社', 'ひかりのくに', 'フレーベル館', '学研', '偕成社', 'チャイルド本社',
               '世界文化社', '金の星社', 'ポプラ社', '岩崎書店', '福音館書店']
@@ -122,6 +129,19 @@ VANITY = re.compile(r'文芸社|日本文学館|幻冬舎メディアコンサ�
 SETS = re.compile(r'全集|セット|全\d+巻|ぬりえ|シール|ドリル')
 
 
+MANUAL_EXCLUDE = {
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I000010056530': '外国の昔話（グリム「赤ずきん」）の再話',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I024680257': 'シリーズ「やなせたかしメルヘン図書館」から旧作の再刊と判断',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I024920043': '外国の昔話（チベット民話）の再話',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I024680256': 'シリーズ「やなせたかしメルヘン図書館」から旧作の再刊と判断',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I028628214': '版権キャラクター（チャギントン）',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I031725714': '複数作家の作品を集めた大型本（アンソロジー）',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I031478106': '複数作家の作品を集めた大型本（アンソロジー）',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I031526241': '版権ブランド（うんこドリルの「うんこBooks」）',
+    'https://ndlsearch.ndl.go.jp/books/R100000002-I033361130': '外国の昔話（ペルー）の再話',
+}
+
+
 def eligible(r, year, month):
     why = []
     title = (r['title'] or [''])[0]
@@ -162,7 +182,7 @@ def sample(framedir):
     import csv
     w = csv.writer(sys.stdout)
     w.writerow(['year', 'month', 'rank', 'uri', 'title', 'yomi', 'creators', 'publisher', 'date', 'extent', 'isbn',
-                'series', 'frame_n', 'eligible_n'])
+                'series', 'frame_n', 'eligible_n', 'manual_exclude'])
     stats = []
     groups = [(y, RECENT[y]) for y in RECENT] + [(y, None) for y in OLD]
     for y, months in groups:
@@ -189,7 +209,7 @@ def sample(framedir):
             m, r = cands[key]
             w.writerow([y, m or '', i + 1, key, r['title'][0], r['yomi'][0], ' / '.join(r['creators']),
                         (r['publisher'] or [''])[0], (r['date'] or r['issued'] or [''])[0], (r['extent'] or [''])[0],
-                        (r['isbn'] or [''])[0], ' / '.join(r['series']), total, len(keys)])
+                        (r['isbn'] or [''])[0], ' / '.join(r['series']), total, len(keys), MANUAL_EXCLUDE.get(key, '')])
     sys.stderr.write('frame sizes (year, fetched records, eligible): %s\n' % stats)
 
 

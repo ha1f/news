@@ -9,7 +9,8 @@
   - Fisher の正確確率検定（両側、超幾何分布の確率が観測値以下の表を合計）
   - Mann-Whitney U（正規近似・同順位補正）と Cliff's delta
   - 割合の差のブートストラップ 95% CI（percentile、5000 回、seed 固定）
-  - Cochran-Mantel-Haenszel（時代層で調整したオッズ比と検定）
+  - Cochran-Mantel-Haenszel（関数 cmh だけ残してある。古い時代の対照群を作れなかったので
+    main() では使っていない。詳しくは sample_baseline.py の docstring）
   - Benjamini-Hochberg の FDR 補正（特徴量の族ごと）
 
 入力 CSV の列のうち、音の特徴（モーラ数・半濁音など）は読み (title_yomi) から
@@ -330,8 +331,8 @@ def cmh_table(rows, strata, out):
                    f'{statistics.median(b):g}（{statistics.mean(b):.1f}, {len(b)}） | {cl:+.2f} | {fmt_p(p)} |')
 
 
-def name_block(rows_h, rows_b, out, rng):
-    out.append('\n### タイトルに出てくるキャラクター名の音（タイトルから取り出した名前どうしの比較）\n')
+def name_block(rows_h, rows_b, out, rng, title):
+    out.append(f'\n### {title}\n')
     nh = [r['_nf'] for r in rows_h if r['_nf']]
     nb = [r['_nf'] for r in rows_b if r['_nf']]
     out.append(f'名前を含むタイトル: ヒット {len(nh)} / 対照 {len(nb)}\n')
@@ -355,6 +356,49 @@ def name_block(rows_h, rows_b, out, rng):
         C = sum(1 for r in rows_b if r['_nf'] and r['name_in_title_yomi'].split('・')[0].endswith(suf))
         p = fisher_two_sided(A, len(nh) - A, C, len(nb) - C)
         out.append(f'| 「〜{suf}」で終わる | {A}/{len(nh)} | {C}/{len(nb)} | Fisher p={fmt_p(p)} |')
+    # 事後に気づいた比較（探索的）: ちゃん・くん・さん のどれかで終わる名前
+    A = sum(1 for r in rows_h if r['_nf'] and r['name_in_title_yomi'].split('・')[0].endswith(('ちゃん', 'くん', 'さん')))
+    C = sum(1 for r in rows_b if r['_nf'] and r['name_in_title_yomi'].split('・')[0].endswith(('ちゃん', 'くん', 'さん')))
+    p = fisher_two_sided(A, len(nh) - A, C, len(nb) - C)
+    out.append(f'| ちゃん・くん・さん のどれかで終わる（事後の比較） | {A}/{len(nh)} | {C}/{len(nb)} | Fisher p={fmt_p(p)} |')
+    uh = {r['name_in_title_yomi']: r['_nf'] for r in rows_h if r['_nf']}
+    ub = {r['name_in_title_yomi']: r['_nf'] for r in rows_b if r['_nf']}
+    A = sum(x['voiced'] for x in uh.values())
+    C = sum(x['voiced'] for x in ub.values())
+    p = fisher_two_sided(A, len(uh) - A, C, len(ub) - C)
+    out.append(f'| 濁音（同じ名前を1つにまとめた場合） | {A}/{len(uh)} | {C}/{len(ub)} | Fisher p={fmt_p(p)} |')
+    for lab, rs in [('ヒット', rows_h), ('対照', rows_b)]:
+        names = [r['name_in_title_yomi'] for r in rs if r['_nf']]
+        out.append(f'\n- {lab}の名前（読み）: ' + '、'.join(names))
+
+
+def resample_cluster(rows_h, rows_b, out, rng, reps=1000):
+    """A2 は「リストで最初に出てくる1冊」を選ぶので、どの1冊を選ぶかで結果が動く。
+    作者ごとにランダムに1冊選ぶのを reps 回くり返し、結果の散らばりを見る。"""
+    by = defaultdict(list)
+    for r in rows_h:
+        by[r['cluster']].append(r)
+    feats = ['redup', 'p_sound', 'hatsuon', 'choon_bar', 'no_particle', 'is_sentence', 'has_food']
+    bm = [r['mora'] for r in rows_b]
+    deltas, psig, diffs = [], 0, defaultdict(list)
+    for _ in range(reps):
+        pick = [rng.choice(v) for v in by.values()]
+        _, p, cl = mann_whitney([r['mora'] for r in pick], bm)
+        deltas.append(cl)
+        psig += p < 0.05
+        for f in feats:
+            diffs[f].append(sum(int(r[f]) for r in pick) / len(pick) - sum(int(r[f]) for r in rows_b) / len(rows_b))
+    deltas.sort()
+    q = lambda xs, a: xs[int(a * (len(xs) - 1))]
+    out.append(f'\n### A3. 感度分析: 作者ごとにランダムに1冊選ぶのを {reps} 回（ヒット n={len(by)} / 対照 n={len(rows_b)}）\n')
+    out.append('選び方による散らばり（2.5% / 中央 / 97.5% 点）。信頼区間ではない。\n')
+    out.append('| 量 | 2.5% | 中央 | 97.5% | 備考 |')
+    out.append('|---|---|---|---|---|')
+    out.append(f'| モーラ数の Cliff δ | {q(deltas, .025):+.2f} | {q(deltas, .5):+.2f} | {q(deltas, .975):+.2f} | '
+               f'Mann-Whitney p<0.05 になった割合 {psig / reps:.0%} |')
+    for f in feats:
+        d = sorted(diffs[f])
+        out.append(f'| {LABEL[f]} の割合の差 | {q(d, .025):+.0%} | {q(d, .5):+.0%} | {q(d, .975):+.0%} | |')
 
 
 def describe(rows, out):
@@ -378,27 +422,38 @@ def main():
     bad = [r['id'] for r in rows if r['_sf'] is None]
     if bad:
         out.append(f'読みからモーラを数えられなかった行: {bad}')
-    compare(H, Bs, '全体: ヒット（日本の創作）vs 対照', rng, out)
-    compare([r for r in H if r['stratum'] == 'old'], [r for r in Bs if r['stratum'] == 'old'],
-            '古い層: ミリオンセラー vs 1966〜1985 年刊の対照', rng, out)
-    compare([r for r in H if r['stratum'] == 'recent'], [r for r in Bs if r['stratum'] == 'recent'],
-            '新しい層: MOE 絵本屋さん大賞 上位 vs 2009〜2024 年刊の対照', rng, out)
-    cmh_table(jp, ['old', 'recent'], out)
-    # sensitivity: one title per author cluster
-    seen = set()
-    H1 = []
-    for r in H:
-        k = r['cluster']
-        if k in seen:
-            continue
-        seen.add(k)
-        H1.append(r)
-    compare(H1, Bs, '感度分析: ヒットを作者・シリーズごとに1冊に絞る', rng, out)
+    MOE = [r for r in H if r['subgroup'] == 'moe']
+    MIL = [r for r in H if r['subgroup'] == 'million']
+
+    def one_per_cluster(rs):
+        seen, res = set(), []
+        for r in rs:
+            if r['cluster'] in seen:
+                continue
+            seen.add(r['cluster'])
+            res.append(r)
+        return res
+    out.append('\n## A. 主比較（時代をそろえた比較）')
+    compare(MOE, Bs, 'A1. MOE 絵本屋さん大賞 1〜3位（2008〜2025）vs 対照（NDL 無作為抽出 2009〜2024 年刊）', rng, out)
+    compare(one_per_cluster(MOE), Bs, 'A2. 感度分析: A1 のヒットを作者ごとに1冊に絞る', rng, out)
+    resample_cluster(MOE, Bs, out, rng)
+    out.append('\n## B. 時代がずれた比較（参考。時代の差と区別できない）')
+    compare(MIL, Bs, 'B1. ミリオンセラー（初版 1959〜2008）vs 対照（2009〜2024 年刊）', rng, out)
+    compare(one_per_cluster(MIL), Bs, 'B2. 感度分析: B1 のヒットを作者ごとに1冊に絞る', rng, out)
+    compare(H, Bs, 'B3. ヒット全体 vs 対照', rng, out)
+    out.append('\n## C. 時代の効きを測る（ヒットどうし・対照どうし）')
+    compare(MIL, MOE, 'C1. ミリオンセラー vs MOE 上位（左をヒット欄、右を対照欄に表示）', rng, out)
+    early = [r for r in Bs if r['first_pub_year'] in ('2009', '2013')]
+    late = [r for r in Bs if r['first_pub_year'] in ('2021', '2024')]
+    compare(early, late, 'C2. 対照の中の時代差: 2009・2013 年刊 vs 2021・2024 年刊（左をヒット欄に表示）', rng, out)
     # translated hits vs JP hits (descriptive)
     T = [r for r in rows if r['translated'] == '1' and r['group'] == 'hit']
     if T:
-        compare(T, H, '参考: 翻訳ヒット vs 日本の創作ヒット', rng, out)
-    name_block(H, Bs, out, rng)
+        out.append('\n## D. 参考')
+        compare(T, MIL, 'D1. 翻訳のミリオンセラー vs 日本の創作のミリオンセラー（左をヒット欄に表示）', rng, out)
+    out.append('\n## E. 名前')
+    name_block(MOE, Bs, out, rng, 'E1. タイトル中のキャラクター名: MOE 上位 vs 対照')
+    name_block(H, Bs, out, rng, 'E2. タイトル中のキャラクター名: ヒット全体 vs 対照（時代がずれる）')
     describe(jp, out)
     # main character names of hits (descriptive)
     cf = [r for r in H if r['_cf']]
@@ -415,6 +470,7 @@ def main():
             if y.endswith(s):
                 suf[s] += 1
     out.append(f'- 接尾辞: {dict(suf)}')
+    out.append('- 一覧（読み）: ' + '、'.join(f"{r['main_char_yomi']}（{r['subgroup']}）" for r in cf))
     print('\n'.join(out))
 
 
