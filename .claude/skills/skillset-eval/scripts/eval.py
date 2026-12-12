@@ -22,6 +22,7 @@ import hashlib
 import html
 import json
 import os
+import queue
 import random
 import re
 import shutil
@@ -76,7 +77,9 @@ def load_config(path):
     agent = cfg.setdefault("agent", {})
     agent.setdefault("model", "claude-opus-5-5")
     agent.setdefault("timeout_min", 60)
-    agent.setdefault("concurrency", 1)
+    # Each slot is the env one concurrent run gets on top of `env` (a simulator of its own, for one).
+    agent["slots"] = agent.get("slots") or [{}] * int(agent.get("concurrency") or 1)
+    agent.setdefault("prompt_note", "")
     cfg.setdefault("commands", {})
     cfg.setdefault("env", {})
     cfg["mcp_config"] = rel(cfg.get("mcp_config")) if cfg.get("mcp_config") else None
@@ -436,11 +439,17 @@ def tree_diff(tree, base):
 # ---------------------------------------------------------------- run
 
 
-def build_prompt(task, variant, evidence_dir):
+def env_note(cfg, env):
+    """agent.prompt_note with ${VAR} filled from the run's env, so each run is told its own simulator and paths."""
+    note = cfg["agent"]["prompt_note"].strip()
+    return re.sub(r"\$\{(\w+)\}", lambda m: env.get(m.group(1), m.group(0)), note)
+
+
+def build_prompt(cfg, task, variant, evidence_dir, env):
     common = (PROMPTS / "implement_common.md").read_text()
     common = common.replace("{{EVIDENCE_DIR}}", str(evidence_dir)).replace("{{UI}}", "yes" if task.get("ui") else "no")
     entry = (variant.get("entry_prompt") or "").strip()
-    return "\n\n".join(p for p in [entry, task["prompt"].strip(), common.strip()] if p)
+    return "\n\n".join(p for p in [entry, task["prompt"].strip(), common.strip(), env_note(cfg, env)] if p)
 
 
 def run_agent(cfg, cmd, prompt, cwd, env, transcript, timeout_min):
@@ -495,7 +504,15 @@ def result_metrics(result, wall):
     }
 
 
-def one_run(cfg, paths, task, private, variant, n):
+def one_run(cfg, paths, task, private, variant, n, slots):
+    slot = slots.get()
+    try:
+        _one_run(cfg, paths, task, private, variant, n, slot)
+    finally:
+        slots.put(slot)
+
+
+def _one_run(cfg, paths, task, private, variant, n, slot):
     pr = task["pr"]
     out = paths.run_out(pr, variant["name"], n)
     if (out / "metrics.json").exists():
@@ -508,14 +525,15 @@ def one_run(cfg, paths, task, private, variant, n):
     log(f"run {pr}/{variant['name']}/{n}: preparing {tree}")
     base = export_tree(cfg, task["base_commit"], tree, variant)
     env = agent_env(cfg, variant_home(paths, variant),
-                    {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work), **{k: str(x) for k, x in (variant.get("env") or {}).items()}})
+                    {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work), "EVAL_DERIVED_DATA": str(work / "derived-data"),
+                     **{k: str(x) for k, x in slot.items()}, **{k: str(x) for k, x in (variant.get("env") or {}).items()}})
     if cfg["commands"].get("setup"):
         sh(cfg["commands"]["setup"], cwd=tree, env=dict(os.environ, **env, HOME=str(Path.home())), check=False, timeout=3600)
         sh(["git", "add", "-A"], cwd=tree)
         sh(["git", "-c", "user.name=skillset-eval", "-c", "user.email=skillset-eval@localhost", "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "setup"], cwd=tree)
         base = sh(["git", "rev-parse", "HEAD"], cwd=tree).stdout.strip()
     settings = write_settings(work / "settings.json")
-    prompt = build_prompt(task, variant, evidence)
+    prompt = build_prompt(cfg, task, variant, evidence, env)
     (out).mkdir(parents=True, exist_ok=True)
     (out / "prompt.md").write_text(prompt)
     log(f"run {pr}/{variant['name']}/{n}: agent started")
@@ -525,7 +543,7 @@ def one_run(cfg, paths, task, private, variant, n):
     (out / "diff.raw.patch").write_text(diff)
     if evidence.exists():
         shutil.copytree(evidence, out / "evidence", dirs_exist_ok=True)
-    metrics = {"pr": pr, "variant": variant["name"], "n": n, "status": status, "tree": str(tree), "base": base,
+    metrics = {"pr": pr, "variant": variant["name"], "n": n, "status": status, "tree": str(tree), "base": base, "slot": slot,
                "diff_raw": stat, **result_metrics(result, wall)}
     metrics.update(analyze_transcript(out / "transcript.jsonl", task, private, paths))
     if status == "ok" and not diff.strip() and re.search(r"[?？]\s*$", metrics.get("result_text", "")):
@@ -550,8 +568,11 @@ def cmd_run(cfg, paths, args):
     jobs.sort(key=lambda j: (j[3], j[0]["pr"]))
     if args.limit:
         jobs = [j for j in jobs if not (paths.run_out(j[0]["pr"], j[2]["name"], j[3]) / "metrics.json").exists()][: args.limit]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=cfg["agent"]["concurrency"]) as pool:
-        futures = [pool.submit(one_run, cfg, paths, *j) for j in jobs]
+    slots = queue.Queue()
+    for slot in cfg["agent"]["slots"]:
+        slots.put(slot)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(cfg["agent"]["slots"])) as pool:
+        futures = [pool.submit(one_run, cfg, paths, *j, slots) for j in jobs]
         for f in concurrent.futures.as_completed(futures):
             f.result()
 
@@ -644,11 +665,13 @@ def cmd_reference(cfg, paths, args):
         metrics = {"pr": task["pr"], "variant": "_reference", "n": 0, "status": "ok", "tree": str(tree), "base": base}
         out.mkdir(parents=True, exist_ok=True)
         if task.get("ui"):
-            env = agent_env(cfg, variant_home(paths, judge_variant), {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work)})
+            env = agent_env(cfg, variant_home(paths, judge_variant), {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work),
+                                                                      "EVAL_DERIVED_DATA": str(work / "derived-data"),
+                                                                      **{k: str(x) for k, x in cfg["agent"]["slots"][0].items()}})
             if cfg["commands"].get("setup"):
                 sh(cfg["commands"]["setup"], cwd=tree, env=dict(os.environ, **env, HOME=str(Path.home())), check=False, timeout=3600)
             prompt = (PROMPTS / "evidence_only.md").read_text().replace("{{EVIDENCE_DIR}}", str(evidence))
-            prompt = prompt.replace("{{TASK}}", task["prompt"].strip())
+            prompt = prompt.replace("{{TASK}}", task["prompt"].strip()) + "\n\n" + env_note(cfg, env)
             settings = write_settings(work / "settings.json")
             log(f"reference {task['pr']}: evidence agent started")
             status, result, wall = run_agent(cfg, claude_cmd(cfg, cfg["agent"]["model"], settings), prompt, tree, env,
@@ -695,7 +718,8 @@ def cmd_measure(cfg, paths, args):
             log(f"{out}: tree is gone, skipping")
             continue
         work = tree.parent
-        env = dict(os.environ, EVAL_DERIVED_DATA=str(work / "derived-data"), EVAL_WORK_DIR=str(work), **{k: str(v) for k, v in cfg["env"].items()})
+        env = dict(os.environ, EVAL_DERIVED_DATA=str(work / "derived-data"), EVAL_WORK_DIR=str(work),
+                   **{k: str(v) for k, v in {**cfg["env"], **(m.get("slot") or {})}.items()})
         log(f"measure {m['pr']}/{m['variant']}/{m['n']}")
         checks = {"lint": run_check(cfg, "lint", tree, env, out / "lint.log")}
         diff, stat = tree_diff(tree, m["base"])

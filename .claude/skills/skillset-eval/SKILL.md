@@ -27,8 +27,8 @@ merge 済みの PR に紐づく issue だけを各条件のエージェントに
 
 1. **候補を集める**（`collect`）: 期間内に merge され issue が紐づく PR を集め、依存更新・リリース作業・大きすぎる PR を外す。候補ごとに `tasks/_candidates/<PR>/` に issue 本文・参考差分・後続 PR の差分を書く
 2. **お題を選ぶ**（このセッションが行う）: [references/task-selection.md](references/task-selection.md) に従って issue を評価し、使えるものから種類をそろえて `count` 本を選ぶ。お題ごとに `tasks/<PR>/task.json`・`private.json`・`reference.diff` と、全候補の採否を `tasks/selection.md` に書く。`tasks` で形を確かめる。実行はコストがかかるので、ユーザーと対話しているなら選んだ一覧を見せてから進む
-3. **条件の HOME を作る**（`homes` → `doctor`）: スキルセットを取得して条件ごとの HOME に入れる。`doctor` で各 HOME がログインでき、入れた skill が見え、ユーザーの CLAUDE.md が見えないことを確かめる。入れ方は [references/variants.md](references/variants.md)
-4. **再実装**（`run`）: お題 × 条件 × 回数を実行する。重いので `--limit` で小さく回してから全体を流す。長くかかる実行は裏で回し、終わりの通知を待つ
+3. **条件の HOME を作る**（`homes` → `doctor`）: スキルセットを取得して条件ごとの HOME に入れる。`doctor` で各 HOME がログインでき、入れた skill が見え、ユーザーの CLAUDE.md が見えないことを確かめる。claude.ai のコネクタ（MCP）は起動から数十秒遅れてつながるので、`doctor` で見えなくても欠けているとは限らない。入れ方は [references/variants.md](references/variants.md)
+4. **再実装**（`run`）: お題 × 条件 × 回数を実行する。重いので `--limit` で小さく回してから全体を流す。長くかかる実行は裏で回し、終わりの通知を待つ。シミュレータなど共有の資源を使う repo では、`agent.slots` で並列の枠ごとに別の資源を割り当て、`agent.prompt_note` で使ってよい資源を伝える。伝えないと、エージェントは起動中の別の機体を使い、ほかの作業や並列の実行とぶつかる
 5. **実際の PR の証拠**（`reference`）: UI のお題は、実際の PR にも同じ指示でスクリーンショットを撮らせる
 6. **計測**（`measure`）: 全候補に lint の自動修正をかけてから、ビルド・テスト・差分の大きさを取る
 7. **採点**（`judge`）: 候補ごとに 1 回ずつ、匿名ラベルで採点させる。観点・重さ・ランクは [references/judging.md](references/judging.md)
