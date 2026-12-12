@@ -126,6 +126,11 @@ class FilterTest(unittest.TestCase):
             self.assertIn("累積", r["tags"])
             self.assertIn("リフレイン", r["tags"])
 
+    def test_extra_structure_reads_other_techniques(self):
+        rows = filter_catalog(CATALOG, structure="変身")
+        self.assertTrue(rows)
+        self.assertTrue(all("変身" in r["other_techniques"] for r in rows))
+
     def test_query_matches_title(self):
         self.assertTrue(filter_catalog(CATALOG, query="ぐりとぐら"))
 

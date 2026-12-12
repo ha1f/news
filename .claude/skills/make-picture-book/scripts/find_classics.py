@@ -19,13 +19,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import (STRUCTURE_TYPES, TECHNIQUE_TAGS, band_for_age, display_title,
-                     filter_catalog, load_axes, load_catalog)
+                     extra_structures, filter_catalog, load_axes, load_catalog)
 
 
 def parse_args(argv):
     p = argparse.ArgumentParser(description="名作カタログを引く")
     p.add_argument("--age", type=float, help="対象年齢（歳）。年齢帯に合う本だけ出す")
-    p.add_argument("--structure", choices=STRUCTURE_TYPES)
+    p.add_argument("--structure", choices=STRUCTURE_TYPES + extra_structures(load_axes()))
     p.add_argument("--tag", action="append", default=[], choices=TECHNIQUE_TAGS)
     p.add_argument("--region", choices=["日本", "英語圏", "非英語圏"])
     p.add_argument("--query", help="書名・作者の一部")
@@ -38,7 +38,7 @@ def parse_args(argv):
 def main(argv):
     args = parse_args(argv)
     if args.list_tags:
-        print("構成の型: " + " / ".join(STRUCTURE_TYPES))
+        print("構成の型: " + " / ".join(STRUCTURE_TYPES + extra_structures(load_axes())))
         print("技法: " + " / ".join(TECHNIQUE_TAGS))
         return 0
     catalog_ages = None

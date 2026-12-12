@@ -41,13 +41,25 @@ def band_for_age(age, bands):
     raise ValueError(f"年齢 {age} に合う年齢帯がない")
 
 
+def structure_matches(row, structure):
+    """10型は structure_type で、axes.json で足した型（変身など）は other_techniques の記述で引く。"""
+    if structure in STRUCTURE_TYPES:
+        return row["structure_type"] == structure
+    return structure in row["other_techniques"]
+
+
+def extra_structures(axes_data):
+    axis = next(a for a in axes_data["axes"] if a["id"] == "structure")
+    return [o["id"] for o in axis.get("extra_options", [])]
+
+
 def filter_catalog(rows, catalog_ages=None, structure=None, tags=(), region=None, query=None):
     """条件に合う行を返す（純関数）。tags は全部を含む行だけ残す。"""
     out = []
     for row in rows:
         if catalog_ages and row["age_band"] not in catalog_ages:
             continue
-        if structure and row["structure_type"] != structure:
+        if structure and not structure_matches(row, structure):
             continue
         if any(t not in row["tags"] for t in tags):
             continue
