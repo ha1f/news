@@ -1,0 +1,412 @@
+{
+ "_about": "揺らぎの軸と選択肢。draw.py が読む。ages は選べる年齢帯（省略は全年齢）。weight は省略すると 1。構成の型（structure）の重みは data/classics.csv の年齢帯ごとの件数から draw.py が作る。選択肢を足すときは、名作の中に実例があるものだけにし、references/axes.md に一行で例を書く",
+ "bands": [
+  {
+   "id": "baby",
+   "label": "〜2歳半",
+   "min_age": 0,
+   "max_age": 2.5,
+   "catalog": [
+    "0-2"
+   ]
+  },
+  {
+   "id": "toddler",
+   "label": "2歳半〜4歳",
+   "min_age": 2.5,
+   "max_age": 5,
+   "catalog": [
+    "3-5"
+   ]
+  },
+  {
+   "id": "preschool",
+   "label": "5〜6歳",
+   "min_age": 5,
+   "max_age": 7,
+   "catalog": [
+    "3-5",
+    "6+"
+   ]
+  },
+  {
+   "id": "school",
+   "label": "7歳〜",
+   "min_age": 7,
+   "max_age": 99,
+   "catalog": [
+    "6+"
+   ]
+  }
+ ],
+ "axes": [
+  {
+   "id": "drive",
+   "label": "物語の動力",
+   "options": [
+    {
+     "id": "欲望",
+     "note": "主役が何かを欲しがり、それが話を進める"
+    },
+    {
+     "id": "違反",
+     "note": "主役がきまりを破る・いたずらをする",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "形式",
+     "note": "主役の欲望ではなく、問答・まね・列挙の型が話を進める"
+    }
+   ],
+   "only_for": {
+    "baby": [
+     "形式"
+    ]
+   }
+  },
+  {
+   "id": "structure",
+   "label": "構成の型",
+   "from_catalog": true,
+   "extra_options": [
+    {
+     "id": "工程の連鎖",
+     "note": "作る・育てる工程を順に追う",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "変身",
+     "note": "姿や役割が変わっていく",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "伏線回収",
+     "note": "前半で拾ったものが最後に全部役立つ",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "voice",
+   "label": "語り手の声",
+   "options": [
+    {
+     "id": "語り手なし",
+     "note": "文は音と一語だけ。出来事は絵が見せる",
+     "ages": [
+      "baby"
+     ]
+    },
+    {
+     "id": "呼びかけ",
+     "note": "問いと命令で読者に直接迫る。です・ます体を使わない"
+    },
+    {
+     "id": "外の語り手",
+     "note": "です・ます体で外から語り、台詞は「」",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "主人公の一人称",
+     "note": "主人公が普通体で語る",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "図鑑口調",
+     "note": "項目・数値・短い解説の繰り返し",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distance",
+   "label": "主役と読者の距離",
+   "options": [
+    {
+     "id": "仲間",
+     "note": "読者と同じ目線"
+    },
+    {
+     "id": "年下・未熟",
+     "note": "読者が「わかっている側」から笑える",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "年上・有能",
+     "note": "必ず弱点か滑稽さとセットにする",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "憎めない悪役",
+     "note": "悪党ぶるが情けない",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "こわい他者",
+     "note": "おばけのように脅かすが友達にもなる",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "群れ",
+     "note": "ほぼ同じ姿の複数が一人の主人公として動く"
+    },
+    {
+     "id": "無名",
+     "note": "形式や語り口が主役の役を担う"
+    }
+   ]
+  },
+  {
+   "id": "laugh",
+   "label": "笑いの置き場",
+   "options": [
+    {
+     "id": "見た目と動きのずれ",
+     "note": "ありえない形や動き"
+    },
+    {
+     "id": "体の失敗",
+     "note": "転ぶ・こぼす・ひっかかる"
+    },
+    {
+     "id": "タブー",
+     "note": "おしり・うんち・おなら。3歳後半〜4歳が頂点",
+     "ages": [
+      "toddler",
+      "preschool"
+     ]
+    },
+    {
+     "id": "絵では見えている",
+     "note": "読者には見えているのに登場人物は気づかない",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "だまし・勘違いの筋",
+     "note": "動機と思い込みを台詞か絵で見せる",
+     "ages": [
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "まじめな形式とゆるい中身",
+     "note": "図鑑・説明の枠の中で絵や中身がふざける",
+     "ages": [
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "言葉遊び",
+     "note": "ダジャレ・二重の意味。7歳未満には音の面白さと大人向けの層として",
+     "ages": [
+      "school"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ending",
+   "label": "結末",
+   "options": [
+    {
+     "id": "家に帰る",
+     "note": "外に出て、戻る",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "帰らない",
+     "note": "あちら側に属して終わる",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "居場所を得る",
+     "note": "新しい役割や場所に収まる",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "始まりに戻る",
+     "note": "最初の場面や句に戻る"
+    },
+    {
+     "id": "読み手の生活へ移る",
+     "note": "最後の見開きで読み手の親子や食卓に移る"
+    },
+    {
+     "id": "静かに眠る",
+     "note": "テンポを落として閉じる"
+    }
+   ]
+  },
+  {
+   "id": "sound",
+   "label": "音の色",
+   "options": [
+    {
+     "id": "反復形が地の音",
+     "note": "もこもこ型を続ける"
+    },
+    {
+     "id": "単発の決め音",
+     "note": "めくった直後に「っ・ん・ー」で止める"
+    },
+    {
+     "id": "清濁の対",
+     "note": "同じ語基で小さい・大きいを言い分ける"
+    },
+    {
+     "id": "カタカナの擬態語",
+     "note": "笑いを足す擬態語をカタカナで",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "造語",
+     "note": "意味のない語。形は反復・2音節・「っ・ん・ー」に沿わせる"
+    }
+   ]
+  },
+  {
+   "id": "participation",
+   "label": "参加のさせ方",
+   "options": [
+    {
+     "id": "なし",
+     "note": "物語を聞かせる",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "探す",
+     "note": "1見開きの中で探させる。見る理由の問いを添える",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "まねる",
+     "note": "体や声でまねたくなる動き・句"
+    },
+    {
+     "id": "当てっこ",
+     "note": "めくる前に予想させる"
+    }
+   ]
+  },
+  {
+   "id": "partner",
+   "label": "相方",
+   "options": [
+    {
+     "id": "なし",
+     "note": "主役だけ"
+    },
+    {
+     "id": "叱る・受け止める大人",
+     "note": "主役のきまり破りや失敗を、叱るか受け止める固定の大人",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    },
+    {
+     "id": "突っ込み役の仲間",
+     "note": "主役のずれを言葉にする",
+     "ages": [
+      "toddler",
+      "preschool",
+      "school"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "label": "名前の型",
+   "options": [
+    {
+     "id": "造語",
+     "note": "意味の薄い音、2〜4モーラ"
+    },
+    {
+     "id": "合成名",
+     "note": "前提をそのまま言う、5〜10モーラ"
+    },
+    {
+     "id": "一般名",
+     "note": "種類や呼び名のまま（だるまさん、ねこ）"
+    }
+   ]
+  }
+ ]
+}
