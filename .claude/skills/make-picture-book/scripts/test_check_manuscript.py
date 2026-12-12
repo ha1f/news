@@ -98,6 +98,11 @@ class AnalyzeTest(unittest.TestCase):
         self.assertIn(("ふんわり", "AんBり"), forms)
         self.assertIn(("どてっ", "一発の音"), forms)
 
+    def test_spaced_repetition(self):
+        texts = [o["text"] for o in onomatopoeia_in("ぐう ぐう ぐう")]
+        self.assertIn("ぐう ぐう", texts)
+        self.assertEqual(onomatopoeia_in("いぬ と ねこ"), [])
+
     def test_reduplication_with_small_kana(self):
         texts = [o["text"] for o in onomatopoeia_in("きゃっきゃっ わらう")]
         self.assertIn("きゃっきゃっ", texts)

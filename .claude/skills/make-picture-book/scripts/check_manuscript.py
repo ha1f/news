@@ -37,6 +37,7 @@ MORA_UNIT = f"[{KANA_CLASS}][ぁぃぅぇぉゃゅょゎァィゥェォャュョ
 # オノマトペの候補。最終判断はエージェントが行うので、取りこぼしより拾いすぎを許す
 ONOMATOPOEIA_PATTERNS = [
     ("反復", re.compile(f"((?:{MORA_UNIT}){{2}})\\1")),
+    ("区切った反復", re.compile(f"(?<![{KANA_CLASS}])((?:{MORA_UNIT}){{1,3}}[ー〜～っッ]?)[ 　]+\\1(?![{KANA_CLASS}])")),
     ("AっBり", re.compile(f"[{KANA_CLASS}][っッ][{KANA_CLASS}][りリ]")),
     ("AんBり", re.compile(f"[{KANA_CLASS}][んン][{KANA_CLASS}][りリ]")),
     ("一発の音", re.compile(f"[{KANA_CLASS}]+(?:[ー〜～]+[んンっッ]?|[っッ])(?=$|[\\s、。！？!?…」』])")),
