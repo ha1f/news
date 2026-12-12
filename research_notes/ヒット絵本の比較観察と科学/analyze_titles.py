@@ -247,6 +247,9 @@ def fmt_p(p):
 
 def compare(rows_h, rows_b, title, rng, out):
     out.append(f'\n### {title}（ヒット n={len(rows_h)} / 対照 n={len(rows_b)}）\n')
+    if not rows_h or not rows_b:
+        out.append('片方の群が空なので比較しない。')
+        return {}
     # mora length
     xh = [r['mora'] for r in rows_h if r.get('mora') is not None]
     xb = [r['mora'] for r in rows_b if r.get('mora') is not None]
@@ -320,6 +323,8 @@ def cmh_table(rows, strata, out):
     for s in strata:
         h = [r['mora'] for r in rows if r['stratum'] == s and r['group'] == 'hit' and r.get('mora') is not None]
         b = [r['mora'] for r in rows if r['stratum'] == s and r['group'] == 'baseline' and r.get('mora') is not None]
+        if not h or not b:
+            continue
         u, p, cl = mann_whitney(h, b)
         out.append(f'| {s} | {statistics.median(h):g}（{statistics.mean(h):.1f}, {len(h)}） | '
                    f'{statistics.median(b):g}（{statistics.mean(b):.1f}, {len(b)}） | {cl:+.2f} | {fmt_p(p)} |')
