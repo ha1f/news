@@ -2,7 +2,7 @@
 # パスはこのファイルからの相対パス。
 repo: owner/name                 # gh で PR と issue を読む対象
 repo_path: ../..                 # 手元の clone（git archive でベースの中身を取り出す）
-# work_root: ~/.cache/skillset-eval/<name>   # 作業ツリーと HOME を置く場所。出力ディレクトリの外に置く
+# work_root: /var/tmp/skillset-eval/<name>   # 作業ツリーと HOME を置く場所。出力ディレクトリと本物の HOME の外に置く
 
 tasks:
   select:

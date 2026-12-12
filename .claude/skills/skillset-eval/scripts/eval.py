@@ -100,10 +100,16 @@ def load_config(path):
 class Paths:
     def __init__(self, cfg, out):
         self.out = Path(out).resolve()
-        default_work = Path.home() / ".cache" / "skillset-eval" / hashlib.sha1(str(self.out).encode()).hexdigest()[:10]
+        default_work = Path("/var/tmp/skillset-eval") / hashlib.sha1(str(self.out).encode()).hexdigest()[:10]
         self.work = Path(os.path.expanduser(str(cfg.get("work_root") or default_work))).resolve()
         if is_inside(self.work, self.out) or is_inside(self.out, self.work):
             sys.exit("work_root and the output directory must not contain each other (agents must not see answers)")
+        # Claude Code reads .claude/ and CLAUDE.md from every ancestor of its cwd, so a work_root under the
+        # real HOME would hand the evaluator's own settings to every variant.
+        for d in [self.work, *self.work.parents]:
+            if (d / ".claude").exists() or (d / "CLAUDE.md").exists():
+                sys.exit(f"work_root must have no .claude/ or CLAUDE.md in any ancestor (found in {d}); "
+                         "agents would load them. Use a path outside HOME such as /var/tmp/skillset-eval/<name>")
         self.tasks = self.out / "tasks"
         self.runs = self.out / "runs"
         self.judge = self.out / "judge"
@@ -368,8 +374,8 @@ def cmd_doctor(cfg, paths, args):
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") and not os.environ.get("ANTHROPIC_API_KEY"):
         print("note: no CLAUDE_CODE_OAUTH_TOKEN; variant HOMEs rely on the login in the OS keychain (`claude auth status`).")
     settings = write_settings(paths.work / "settings.json")
-    probe = ("Answer in one JSON line with keys skills (names of skills you can invoke with the Skill tool), "
-             "mcp (MCP server name prefixes you have), user_claude_md (true if you see user-level CLAUDE.md instructions).")
+    probe = ("Answer in one JSON line with keys in this order: memory_paths (every path shown after 'Contents of' "
+             "in your context), mcp (MCP server name prefixes you have), skills (names you can invoke with the Skill tool).")
     for v in cfg["variants"] + [{"name": "_judge"}]:
         home = paths.homes / v["name"]
         if not home.exists():
@@ -381,7 +387,7 @@ def cmd_doctor(cfg, paths, args):
         r = sh(cmd, cwd=paths.work, env=agent_env(cfg, home), check=False, timeout=300, input=probe)
         try:
             res = json.loads(r.stdout)
-            print(f"{v['name']}: is_error={res.get('is_error')} {res.get('result', '')[:600]}")
+            print(f"{v['name']}: is_error={res.get('is_error')} {res.get('result', '')[:1500]}")
         except json.JSONDecodeError:
             print(f"{v['name']}: FAILED {r.stdout[:300]} {r.stderr[:300]}")
 
