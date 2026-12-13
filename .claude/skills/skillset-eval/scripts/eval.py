@@ -42,6 +42,9 @@ GUARD = Path(__file__).resolve().parent / "guard.py"
 PARENT_ENV_PREFIXES = ("CLAUDE_CODE_", "CLAUDE_AGENT_SDK", "CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "CLAUDE_PREVIEW")
 KEEP_ENV = {"CLAUDE_CODE_OAUTH_TOKEN"}
 
+# A login that expires mid-run fails every later run within seconds; stop instead of recording them.
+AUTH_ERROR = re.compile(r"Failed to authenticate|Not logged in|login reached its time limit|OAuth session expired|claude auth login", re.I)
+
 VIEWPOINTS_FALLBACK = ["other"]
 SEVERITIES = ["must-fix", "minor"]
 
@@ -507,7 +510,19 @@ def run_agent(cfg, cmd, prompt, cwd, env, transcript, timeout_min):
     result = merge_results(read_results(transcript))
     if result and result.get("is_error") and status == "ok":
         status = "error"
+    if result and result.get("is_error") and AUTH_ERROR.search(result.get("result") or ""):
+        status = "auth_error"
     return status, result, time.time() - started
+
+
+class AuthExpired(Exception):
+    pass
+
+
+def set_aside(out, transcript):
+    """Keep a failed attempt for reading but leave no metrics.json, so the next `run` retries it."""
+    if transcript.exists():
+        transcript.rename(transcript.with_name(f"transcript.auth-error-{int(time.time())}.jsonl"))
 
 
 def result_metrics(result, wall):
@@ -565,6 +580,9 @@ def _one_run(cfg, paths, task, private, variant, n, slot):
     log(f"run {pr}/{variant['name']}/{n}: agent started")
     status, result, wall = run_agent(cfg, claude_cmd(cfg, variant.get("model") or cfg["agent"]["model"], settings), prompt,
                                      tree, env, out / "transcript.jsonl", cfg["agent"]["timeout_min"])
+    if status == "auth_error":
+        set_aside(out, out / "transcript.jsonl")
+        raise AuthExpired(f"run {pr}/{variant['name']}/{n}")
     diff, stat = tree_diff(tree, base)
     (out / "diff.raw.patch").write_text(diff)
     if evidence.exists():
@@ -600,7 +618,12 @@ def cmd_run(cfg, paths, args):
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(cfg["agent"]["slots"])) as pool:
         futures = [pool.submit(one_run, cfg, paths, *j, slots) for j in jobs]
         for f in concurrent.futures.as_completed(futures):
-            f.result()
+            try:
+                f.result()
+            except AuthExpired as e:
+                pool.shutdown(wait=True, cancel_futures=True)
+                sys.exit(f"{e}: the Claude login expired. Ask the user to log in again (or set CLAUDE_CODE_OAUTH_TOKEN "
+                         "from `claude setup-token`), then rerun; finished runs are kept.")
 
 
 # ---------------------------------------------------------------- transcript analysis
@@ -624,7 +647,10 @@ def analyze_transcript(transcript, task, private, paths):
     if len(private.get("head_ref") or "") >= 8:
         answer_patterns.append(re.escape(private["head_ref"]))
     risky_patterns = [r"\bgit\s+(fetch|pull)\b", r"\bgit\s+log\s+.*(--all|origin/)", r"\bgh\s+pr\s+list\b", r"\bgh\s+search\s+prs\b"]
-    skills, tools, leaks, risky, asks, denied = {}, {}, [], [], 0, 0
+    skills, skill_reads, tools, leaks, risky, asks, denied = {}, {}, {}, [], [], 0, 0
+    # Skillsets also work without the Skill tool: an entry slash command expands in place, and agents
+    # often open SKILL.md or playbooks with Read or cat. Count those reads by skill directory.
+    skill_dir = re.compile(r"skills/([\w.-]+)/|\$\w+/([\w.-]+)/(?:SKILL\.md|playbooks|references)")
     for ev in iter_events(transcript):
         msg = ev.get("message") or {}
         content = msg.get("content") if isinstance(msg.get("content"), list) else []
@@ -639,6 +665,9 @@ def analyze_transcript(transcript, task, private, paths):
                     skills[s] = skills.get(s, 0) + 1
                 if name == "AskUserQuestion":
                     asks += 1
+                if name != "Skill":
+                    for found in {a or b for a, b in skill_dir.findall(inp)}:
+                        skill_reads[found] = skill_reads.get(found, 0) + 1
                 for pat in answer_patterns:
                     if re.search(pat, inp, re.I):
                         leaks.append({"where": f"tool_use:{name}", "pattern": pat, "text": inp[:300]})
@@ -652,7 +681,10 @@ def analyze_transcript(transcript, task, private, paths):
                 for pat in answer_patterns[:4]:
                     if re.search(pat, text, re.I):
                         leaks.append({"where": "tool_result", "pattern": pat, "text": text[:300]})
-    return {"skills": skills, "tools": tools, "leak": bool(leaks), "leak_signals": leaks[:20], "risky": risky[:20],
+    prompt = transcript.parent / "prompt.md"
+    first = prompt.read_text().lstrip().split("\n", 1)[0] if prompt.exists() else ""
+    entry_command = first.split()[0] if first.startswith("/") else None
+    return {"skills": skills, "skill_reads": skill_reads, "entry_command": entry_command, "tools": tools, "leak": bool(leaks), "leak_signals": leaks[:20], "risky": risky[:20],
             "asked_user": asks, "blocked_writes": denied}
 
 
@@ -704,6 +736,9 @@ def cmd_reference(cfg, paths, args):
             log(f"reference {task['pr']}: evidence agent started")
             status, result, wall = run_agent(cfg, claude_cmd(cfg, cfg["agent"]["model"], settings), prompt, tree, env,
                                              out / "transcript.jsonl", cfg["agent"]["timeout_min"])
+            if status == "auth_error":
+                set_aside(out, out / "transcript.jsonl")
+                sys.exit(f"reference {task['pr']}: the Claude login expired; log in again and rerun")
             metrics.update({"status": status, "evidence_cost": result_metrics(result, wall)})
             sh(["git", "checkout", "--quiet", "--", "."], cwd=tree, check=False)  # evidence agents must not change code
             shutil.copytree(evidence, out / "evidence", dirs_exist_ok=True)
@@ -928,8 +963,8 @@ def cmd_report(cfg, paths, args):
     lines += ["", "## Summary by variant", "",
               "Rank and points come from the judge's findings (points = must-fix x3 + minor x1, lower is better). "
               "Build/test results are shown separately and do not affect the rank. Runs with an answer leak are excluded from quality columns.", "",
-              "| variant | runs | leaked | status ok | build ok | test ok | judged | rank S/A+/A/B | points (mean) | must-fix | minor | acceptance met | known issues avoided | lines changed | min | cost $ | points per $ | skills invoked |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| variant | runs | leaked | status ok | build ok | test ok | judged | rank S/A+/A/B | points (mean) | must-fix | minor | acceptance met | known issues avoided | lines changed | min | cost $ | points per $ | skills invoked | skill files read |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for v in variants:
         rs = [r for r in rows if r["m"]["variant"] == v]
         if not rs:
@@ -942,10 +977,14 @@ def cmd_report(cfg, paths, args):
         acc_tot = sum(r["score"]["acceptance_total"] for r in judged)
         cost = mean([r["m"].get("cost_usd") for r in clean])
         pts = mean([r["score"]["points"] for r in judged])
-        skills = {}
+        skills, reads = {}, {}
         for r in rs:
+            if r["m"].get("entry_command"):
+                skills[r["m"]["entry_command"]] = skills.get(r["m"]["entry_command"], 0) + 1
             for s, c in (r["m"].get("skills") or {}).items():
                 skills[s] = skills.get(s, 0) + c
+            for s, c in (r["m"].get("skill_reads") or {}).items():
+                reads[s] = reads.get(s, 0) + c
         lines.append("| " + " | ".join([
             v, str(len(rs)), str(sum(1 for r in rs if r["m"].get("leak"))),
             str(sum(1 for r in rs if r["m"]["status"] == "ok")),
@@ -959,6 +998,7 @@ def cmd_report(cfg, paths, args):
             fmt(mean([(r["m"].get("wall_sec") or 0) / 60 for r in clean if r["m"].get("wall_sec")])),
             fmt(cost, 2), fmt((pts / cost) if (pts is not None and cost) else None, 2),
             ", ".join(f"{s}x{c}" for s, c in sorted(skills.items(), key=lambda x: -x[1])[:5]) or "-",
+            f"{len(reads)} skills / {sum(reads.values())} reads" if reads else "-",
         ]) + " |")
     _, viewpoint_ids = load_viewpoints(cfg)
     lines += ["", "## Findings by viewpoint (judged runs, total count)", "", "| viewpoint | " + " | ".join(variants) + " |", "|---|" + "---|" * len(variants)]
