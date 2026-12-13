@@ -7,6 +7,7 @@
   python3 draw.py --age 3 --seed 42 --temperature 0.5
   python3 draw.py --age 3 --seed 42 --set voice=外の語り手 --set ending=家に帰る
   python3 draw.py --age 3 --json
+  python3 draw.py --seed 42 --pick 一点 --count 5   # 条件を通った候補 5 つから 1 つを選ぶ番号
 
 なぜ引くのか: 何も決めずに書くと、毎回いちばん無難な型・声・結末に寄る。
 名作どうしで自由に揺らいでいる軸（references/axes.md）は、作り手の癖ではなく
@@ -16,6 +17,11 @@
 引くので、0 はいちばん多い型、1 は名作の分布どおり、1 より大きいほど珍しい型が出やすい。
 重みのない軸（全選択肢が 1）は温度の影響を受けない。
 軸ごとに「シード:軸名」で乱数を分けるので、ある軸の選択肢を増減しても他の軸の結果は変わらない。
+
+--pick: 軸の内側でも、条件を通った候補（生活の一点、主役の案、相方）からモデルが選ぶと、
+毎回いちばん浮かびやすい候補に寄る（実測 2026-12-13: 同じテーマで 4 企画作ると、一点は
+4 回とも同じ、主役の案はほぼ同じ 3 つ組だった）。候補を書き出して条件で絞ったあと、
+企画カードと同じシードでここから番号を引く。
 """
 import argparse
 import json
@@ -117,6 +123,13 @@ def draw(axes_data, catalog, age, seed, temperature=1.0, fixed=None):
     }
 
 
+def pick(seed, name, count):
+    """条件を通った count 個の候補から選ぶ番号（1 始まり）を返す（純関数）。"""
+    if count < 1:
+        raise ValueError("--count は 1 以上")
+    return random.Random(f"{seed}:pick:{name}").randint(1, count)
+
+
 def fmt_num(x):
     return f"{x:g}"
 
@@ -134,22 +147,39 @@ def format_card(card):
     else:
         out.append("- カタログに同じ年齢帯・同じ型の本がない。find_classics.py で近い型を探す")
     out += ["", f"再現するには: draw.py --age {age} --seed {card['seed']} --temperature {fmt_num(card['temperature'])}"
-            + "".join(f" --set {p['axis']}={p['choice']}" for p in card["picks"] if p["how"] == "指定")]
+            + "".join(f" --set {p['axis']}={p['choice']}" for p in card["picks"] if p["how"] == "指定"),
+            f"候補から選ぶとき（一点・主役・相方）: draw.py --seed {card['seed']} --pick <一点|主役|相方> --count <条件を通った候補の数>"]
     return "\n".join(out)
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description="揺らぎの軸をシードと温度で引く")
-    parser.add_argument("--age", type=float, required=True, help="対象年齢（歳、小数可）")
+    parser.add_argument("--age", type=float, help="対象年齢（歳、小数可）。--pick 以外では必須")
     parser.add_argument("--seed", type=int, help="省略すると自動で決めて表示する")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--set", action="append", default=[], metavar="軸=選択肢")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--pick", metavar="何を", help="候補から選ぶ番号を引く（一点・主役・相方）。--seed と --count が要る")
+    parser.add_argument("--count", type=int, help="--pick で、条件を通った候補の数")
     return parser.parse_args(argv)
 
 
 def main(argv):
     args = parse_args(argv)
+    if args.pick:
+        if args.seed is None or args.count is None:
+            print("--pick には企画カードと同じ --seed と、候補の数 --count を渡す", file=sys.stderr)
+            return 2
+        try:
+            n = pick(args.seed, args.pick, args.count)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
+        print(f"{args.pick}: 候補 {args.count} 個のうち {n} 番目を選ぶ（seed {args.seed}）")
+        return 0
+    if args.age is None:
+        print("--age は必須（--pick のときを除く）", file=sys.stderr)
+        return 2
     if not 0 <= args.temperature <= 5:
         print("温度は 0〜5 で指定する", file=sys.stderr)
         return 2

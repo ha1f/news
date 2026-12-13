@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import (STRUCTURE_TYPES, TECHNIQUE_TAGS, band_for_age, filter_catalog,
                      load_axes, load_catalog)
 from draw import axis_options, choose, draw
+from draw import pick as pick_number
 
 AXES = load_axes()
 CATALOG = load_catalog()
@@ -130,6 +131,20 @@ class FilterTest(unittest.TestCase):
         rows = filter_catalog(CATALOG, structure="変身")
         self.assertTrue(rows)
         self.assertTrue(all("変身" in r["other_techniques"] for r in rows))
+
+    def test_pick_is_deterministic_and_in_range(self):
+        for count in (1, 3, 6):
+            n = pick_number(7, "一点", count)
+            self.assertEqual(n, pick_number(7, "一点", count))
+            self.assertTrue(1 <= n <= count)
+
+    def test_pick_varies_by_seed_and_name(self):
+        self.assertGreater(len({pick_number(s, "主役", 3) for s in range(30)}), 1)
+        self.assertNotEqual([pick_number(s, "一点", 5) for s in range(20)], [pick_number(s, "主役", 5) for s in range(20)])
+
+    def test_pick_rejects_zero(self):
+        with self.assertRaises(ValueError):
+            pick_number(1, "一点", 0)
 
     def test_query_matches_title(self):
         self.assertTrue(filter_catalog(CATALOG, query="ぐりとぐら"))
