@@ -6,6 +6,8 @@ UI 変更パス（.claude/rules/ui-changes.md の paths）への該当も検出�
   python3 check_protected_paths.py file1 file2 ...
   python3 check_protected_paths.py --diff origin/main
   echo '["file1", "file2"]' | python3 check_protected_paths.py --stdin
+  gh api 'repos/{o}/{r}/pulls/{n}/files?per_page=100' --jq '.[].filename' | python3 check_protected_paths.py --stdin
+  （stdin は JSON 配列でも改行区切りでもよい）
 
 exit 0: 保護パス該当なし
 exit 1: 保護パス該当あり
@@ -17,6 +19,15 @@ import subprocess
 import sys
 from fnmatch import fnmatch
 from pathlib import Path
+
+
+def parse_stdin_files(text):
+    """stdin のファイル一覧を読む。JSON 配列を優先し、JSON でなければ改行区切りとして読む。"""
+    try:
+        files = json.loads(text)
+    except json.JSONDecodeError:
+        return [line.strip() for line in text.splitlines() if line.strip()]
+    return files if isinstance(files, list) else [files]
 
 
 def parse_guardrails(text):
@@ -111,11 +122,11 @@ def main():
         )
         files = [f for f in out.stdout.strip().splitlines() if f]
     elif "--stdin" in sys.argv:
-        files = json.load(sys.stdin)
+        files = parse_stdin_files(sys.stdin.read())
     elif args:
         files = args
     elif not sys.stdin.isatty():
-        files = json.load(sys.stdin)
+        files = parse_stdin_files(sys.stdin.read())
     else:
         files = []
 

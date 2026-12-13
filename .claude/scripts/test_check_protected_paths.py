@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_protected_paths.py のユニットテスト"""
 import unittest
-from check_protected_paths import parse_guardrails, protected_hits
+from check_protected_paths import parse_guardrails, parse_stdin_files, protected_hits
 
 
 class TestProtectedHits(unittest.TestCase):
@@ -76,6 +76,12 @@ protected_paths:
 
 
 class TestHelp(unittest.TestCase):
+    def test_stdin_accepts_json_and_lines(self):
+        # gh api --jq '.[].filename' の改行区切りを渡して JSONDecodeError で落ちた（2026-12-13 review run）
+        self.assertEqual(parse_stdin_files('["a.md", "b.md"]'), ["a.md", "b.md"])
+        self.assertEqual(parse_stdin_files("a.md\nREADME.md\n\n"), ["a.md", "README.md"])
+        self.assertEqual(parse_stdin_files(""), [])
+
     def test_help_does_not_wait_for_stdin(self):
         import subprocess
         import sys
