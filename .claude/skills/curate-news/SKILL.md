@@ -60,7 +60,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hackernews --
 
 #### 取得失敗時のfallback
 
-スクリプトが失敗（FAIL表示）した場合は、`references/sources/{ソースID}.md` を読み、記載されている取得方法・フィールドマッピングに従って自前で取得・キャッシュ保存する。手段は自由（python3ワンライナー等。実行者の `curate-runner` は Agent ツールを持たない）。ただしキャッシュへの書き込みは、他プロファイルの並列実行と競合しうるので `fetch_feeds.py` と同じく一時ファイル + `os.replace` で差し替える（素の `open(path, "w")` は書きかけの不正な JSON を残しうる）。
+スクリプトが失敗（FAIL表示）した場合は、`references/sources/{ソースID}.md` を読み、記載されている取得方法・フィールドマッピングに従って自前で取得・キャッシュ保存する。手段は自由（python3ワンライナー等。subagent は実行者が Agent ツールを持たないことがあるので前提にしない）。ただしキャッシュへの書き込みは、他プロファイルの並列実行と競合しうるので `fetch_feeds.py` と同じく一時ファイル + `os.replace` で差し替える（素の `open(path, "w")` は書きかけの不正な JSON を残しうる）。
 
 #### キャッシュ形式
 
@@ -195,7 +195,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hatena --cate
 - **購読**が無料以外なら、その値（`会員限定` / `一部会員限定`）を付ける
 - 両方付く場合は `/` でつなぐ
 - アグリゲータ（はてブ・HN・Reddit 等）の項目は、リンク先のドメインが別のソース定義の **記事ドメイン** に一致するなら、そちらの属性を使う（ソース名はアグリゲータのまま）。はてブ経由の日経記事を `(はてブ)` と書くと、読者は無料で読めると思って開いて引き返すことになる
-- 記事ドメインに一致しないリンク先は、[references/link-languages.md](references/link-languages.md) の一覧に載っていればその言語を付ける（`anthropic.com` の記事なら `(はてブ・英語)`。`claude.com/ja/…` のような日本語版のページには付けない。判定の規則は一覧の冒頭）。一覧にも無いサイトは、下の検査がリンク先を開いて言語を決めるので、`NG` の「あるべき」の表記に直す（はてブ経由のドメインは毎回違い、一覧が追いつかない。#726）
+- 記事ドメインに一致しないリンク先は、[references/link-languages.md](references/link-languages.md) の一覧に載っていればその言語を付ける（`anthropic.com` の記事なら `(はてブ・英語)`。`claude.com/ja/…` のような日本語版のページには付けない。判定の規則は一覧の冒頭）。一覧にも無いサイトは投稿元ソースの表記のままにする。publish-pages の検査（`check_source_hints.py --probe-lang`）がリンク先を開いて言語を決め、`NG` の「あるべき」の表記に publish-pages が直す（はてブ経由のドメインは毎回違い、一覧が追いつかない。#726）
 
 ```
 (TechCrunch・英語)          英語のソース
@@ -206,7 +206,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hatena --cate
 (はてブ・英語)               はてブ経由だがリンク先が英語のサイト
 ```
 
-表記の検査（`check_source_hints.py --probe-lang`）は、publish-pages が `_posts/` に書き出したあとに publish-pages の手順で行う（このスキルは `_posts/` を作らないので、ここでは実行できない）。この手順では一覧とソース定義から決められる範囲で付け、決められないサイトは投稿元ソースの表記のままにする。
+表記の検査（`check_source_hints.py --probe-lang`）は `_posts/` を対象にするので、publish-pages が書き出したあとに publish-pages の手順で行う（このスキルは `_posts/` を作らない）。
 
 #### その他
 
