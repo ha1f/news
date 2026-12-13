@@ -16,6 +16,7 @@ description: "複数ソースのフィードを取得し、好みファイルに
 - `--profile alice` → `profiles/alice.md` を使用
 - `--profile path/to/pref.md` → 指定パスを使用
 - 引数なし → `preferences.md`
+- `--paid` → 有料フィードの run。手順2の `--list` と手順3の `fetch_feeds.py` に `--paid` を付ける（手順2-6）。呼び出し元（`paid_daily.py`）が args で渡さず指示文で伝えることもあり、その場合も同じ
 
 プロファイルが指定された場合、`--profile` オプションを受け付けるスクリプト（`recent_urls.py`・`recent_topics.py`・`preference_hash.py`）にはそのオプションを付与する。`fetch_feeds.py` は `--profile` を受け付けないため付与しない。
 
@@ -59,7 +60,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hackernews --
 
 #### 取得失敗時のfallback
 
-スクリプトが失敗（FAIL表示）した場合は、`references/sources/{ソースID}.md` を読み、記載されている取得方法・フィールドマッピングに従って自前で取得・キャッシュ保存する。手段は自由（python3ワンライナー、subagent等）。ただしキャッシュへの書き込みは、他プロファイルの並列実行と競合しうるので `fetch_feeds.py` と同じく一時ファイル + `os.replace` で差し替える（素の `open(path, "w")` は書きかけの不正な JSON を残しうる）。
+スクリプトが失敗（FAIL表示）した場合は、`references/sources/{ソースID}.md` を読み、記載されている取得方法・フィールドマッピングに従って自前で取得・キャッシュ保存する。手段は自由（python3ワンライナー等。実行者の `curate-runner` は Agent ツールを持たない）。ただしキャッシュへの書き込みは、他プロファイルの並列実行と競合しうるので `fetch_feeds.py` と同じく一時ファイル + `os.replace` で差し替える（素の `open(path, "w")` は書きかけの不正な JSON を残しうる）。
 
 #### キャッシュ形式
 
@@ -76,9 +77,11 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hackernews --
 まず、過去に掲載した記事のURLリストと掲載済みヘッドラインを取得する:
 
 ```bash
-python3 .claude/skills/curate-news/scripts/recent_urls.py [--profile <プロファイル>]
-python3 .claude/skills/curate-news/scripts/recent_topics.py [--profile <プロファイル>]
+TZ=Asia/Tokyo python3 .claude/skills/curate-news/scripts/recent_urls.py [--profile <プロファイル>]
+python3 .claude/skills/curate-news/scripts/recent_topics.py --today {YYYY-MM-DD} [--profile <プロファイル>]
 ```
+
+`{YYYY-MM-DD}` は手順6と同じ日付（呼び出し元から渡されたもの。無ければ `TZ=Asia/Tokyo date +%F`）。実行環境の TZ は UTC のことがあり、そのままだと 0〜9 時 JST の run で窓が 1 日ずれる（`recent_urls.py` は `--today` を持たないので TZ で合わせる）。
 
 - URLリストはこのステップ以降の除外対象とする（直近7日の `_posts/` と、同じ好みファイルで過去7日に書き出した `output/` の分。当日分は含まない）
 - ヘッドラインはトピック重複チェックに使う（次の絞り込みで参照）。直近3日は全フィード、その前の14日前までは自分のフィードの分（見出しに「（このフィードのみ）」）が出る。どちらも照合の対象。直近3日の分で別フィードにだけ載った見出しは、頭に「［起業家］」のように載ったフィードの名前が付く
@@ -107,7 +110,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hatena --cate
 多様性の担保:
 - 同じソース・カテゴリからは2件までにする。トピックの幅が出るよう散らす
 - **セレンディピティ枠**: 興味・関心に直接マッチしない記事も1〜2件、意図的に混ぜて視野を広げる。意外でも「読んでよかった」と思える質の記事を選ぶ。選んだ記事の番号は出力の末尾の `セレンディピティ枠:` 行に書く（ステップ5。配信ページはその記事に「興味の外から、視野を広げる1本」と出す。書かないと、読者には興味に合わない記事が分類の誤りで紛れ込んだように見える #619）
-  - プロファイル指定時は、配信ページ `profiles/<プロファイル>.md`（リポジトリ直下）の `topics` の先頭（看板のトピック。研究者なら「科学」）を、publish-pages で記事のトピック（`article_tags`）として付けることになる記事は枠に選ばず、別の興味の外の記事から選ぶ。トピックは研究成果に限らない広い分類で、「科学」なら考古学・自然史・科学の賞やイベントも入る。関心ファイルの外でも、読者には看板のトピックの記事に「興味の外」の印が付いて見える（#718: 研究者フィードで考古学・自然史・科学写真の記事に印が付いた）。看板の先頭以外の語（AI・社会など）は選んでよい
+  - プロファイル指定時は、配信ページ `profiles/<プロファイル>.md`（リポジトリ直下）の `topics` の先頭（看板のトピック。研究者なら「科学」）を、publish-pages で記事のトピック（`article_tags`）として付けることになる記事は枠に選ばず、別の興味の外の記事から選ぶ。トピックの語と境界は publish-pages の SKILL.md「4. 投稿ファイルの作成」のトピック一覧で決まり、`article_tags` はその記事の主題で付く。トピックは研究成果に限らない広い分類で、「科学」なら考古学・自然史・科学の賞やイベントも入る。関心ファイルの外でも、読者には看板のトピックの記事に「興味の外」の印が付いて見える（#718: 研究者フィードで考古学・自然史・科学写真の記事に印が付いた）。看板の先頭以外の語（AI・社会など）は選んでよい
 
 ### 5. 出力
 
@@ -203,13 +206,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hatena --cate
 (はてブ・英語)               はてブ経由だがリンク先が英語のサイト
 ```
 
-投稿ファイルを作ったら検査で確かめる（`_posts/` に書き出したあと）:
-
-```bash
-python3 .claude/scripts/check_source_hints.py --probe-lang _posts/{YYYY-MM-DD}-*.md
-```
-
-`WARN … 言語を確かめられない` と出た項目（403・タイムアウトなどで開けなかったページ）は、WebFetch などで開いて本文が英語なら `・英語` を付ける。
+表記の検査（`check_source_hints.py --probe-lang`）は、publish-pages が `_posts/` に書き出したあとに publish-pages の手順で行う（このスキルは `_posts/` を作らないので、ここでは実行できない）。この手順では一覧とソース定義から決められる範囲で付け、決められないサイトは投稿元ソースの表記のままにする。
 
 #### その他
 
