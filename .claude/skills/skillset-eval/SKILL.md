@@ -30,7 +30,7 @@ merge 済みの PR に紐づく issue だけを各条件のエージェントに
 3. **条件の HOME を作る**（`homes` → `doctor`）: スキルセットを取得して条件ごとの HOME に入れる。`doctor` で各 HOME がログインでき、入れた skill が見え、ユーザーの CLAUDE.md が見えないことを確かめる。claude.ai のコネクタ（MCP）は起動から数十秒遅れてつながるので、`doctor` で見えなくても欠けているとは限らない。入れ方は [references/variants.md](references/variants.md)
 4. **再実装**（`run`）: お題 × 条件 × 回数を実行する。重いので `--limit` で小さく回してから全体を流す。長くかかる実行は裏で回し、終わりの通知を待つ。シミュレータなど共有の資源を使う repo では、`agent.slots` で並列の枠ごとに別の資源を割り当て、`agent.prompt_note` で使ってよい資源を伝える。伝えないと、エージェントは起動中の別の機体を使い、ほかの作業や並列の実行とぶつかる
 5. **実際の PR の証拠**（`reference`）: UI のお題は、実際の PR にも同じ指示でスクリーンショットを撮らせる
-6. **計測**（`measure`）: 全候補に lint の自動修正をかけてから、ビルド・テスト・差分の大きさを取る
+6. **計測**（`measure`）: 全候補に lint の自動修正をかけ、ビルド・テストの結果を取る。repo 全体を整形する lint は候補の触っていないファイルまで変えるので、採点にはエージェントが書いたままの差分を使い、lint 後の差分は `diff.lint.patch` に分ける。`commands` は base の tree で一度通ることを確かめてから入れる（通らないと全候補が同じ理由で失敗し、列が意味を持たない）。ランクに入らないので、採点の後に回してよい
 7. **採点**（`judge`）: 候補ごとに 1 回ずつ、匿名ラベルで採点させる。観点・重さ・ランクは [references/judging.md](references/judging.md)
 8. **レポート**（`report`）: `report.md` と `compare/<PR>.html` を作る。結果をユーザーに伝えるときは、条件ごとの集計に加えて、リークで外した数・質問で止まった数・スキルが実際に呼ばれた回数を必ず添える（これが無いと「スキルセットの差」か「動かし方の差」かを読み分けられない）
 
@@ -44,7 +44,7 @@ merge 済みの PR に紐づく issue だけを各条件のエージェントに
   tasks/_candidates/<PR>/   issue.md, reference.diff, followup-*.diff, meta.json
   tasks/<PR>/               task.json（実装側に渡す分）, private.json（採点側だけ）, reference.diff
   variants.json             条件ごとのスキルセットの取得元と commit
-  runs/<PR>/<条件>/<回>/    prompt.md, transcript.jsonl, diff.patch, checks.json, metrics.json, evidence/
+  runs/<PR>/<条件>/<回>/    prompt.md, transcript.jsonl, diff.raw.patch（採点する差分）, diff.lint.patch, checks.json, metrics.json, evidence/
   runs/<PR>/_reference/0/   実際の PR
   judge/<PR>/               labels.json（匿名ラベルと候補の対応）, C??.json（採点）
   report.md, compare/<PR>.html

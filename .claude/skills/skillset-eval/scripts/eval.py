@@ -786,10 +786,10 @@ def cmd_measure(cfg, paths, args):
         log(f"measure {m['pr']}/{m['variant']}/{m['n']}")
         checks = {"lint": run_check(cfg, "lint", tree, env, out / "lint.log")}
         diff, stat = tree_diff(tree, m["base"])
-        (out / "diff.patch").write_text(diff)
+        (out / "diff.lint.patch").write_text(diff)
         checks["build"] = run_check(cfg, "build", tree, env, out / "build.log")
         checks["test"] = run_check(cfg, "test", tree, env, out / "test.log")
-        checks["diff"] = stat
+        checks["diff_after_lint"] = stat
         write_json(out / "checks.json", checks)
 
 
@@ -831,7 +831,8 @@ def candidates_for(paths, pr, include_reference):
             continue
         if m.get("leak"):
             continue
-        patch = mpath.parent / ("diff.patch" if (mpath.parent / "diff.patch").exists() else "diff.raw.patch")
+        # The agent's own diff: a repo-wide formatter can rewrite files the candidate never touched.
+        patch = mpath.parent / "diff.raw.patch"
         if not patch.exists() or not patch.read_text().strip():
             continue
         cands.append((m, mpath.parent, patch))
@@ -994,7 +995,7 @@ def cmd_report(cfg, paths, args):
             fmt(mean([r["score"]["must_fix"] for r in judged])), fmt(mean([r["score"]["minor"] for r in judged])),
             f"{acc_met}/{acc_tot}" if acc_tot else "-",
             f"{sum(1 for k in ki if k['status'] == 'avoided')}/{len(ki)}" if ki else "-",
-            fmt(mean([(r["checks"].get("diff") or r["m"].get("diff_raw") or {}).get("added", 0) + (r["checks"].get("diff") or r["m"].get("diff_raw") or {}).get("removed", 0) for r in clean])),
+            fmt(mean([(r["m"].get("diff_raw") or {}).get("added", 0) + (r["m"].get("diff_raw") or {}).get("removed", 0) for r in clean])),
             fmt(mean([(r["m"].get("wall_sec") or 0) / 60 for r in clean if r["m"].get("wall_sec")])),
             fmt(cost, 2), fmt((pts / cost) if (pts is not None and cost) else None, 2),
             ", ".join(f"{s}x{c}" for s, c in sorted(skills.items(), key=lambda x: -x[1])[:5]) or "-",
@@ -1047,7 +1048,7 @@ def write_compare_pages(cfg, paths, tasks, rows):
             acc = "".join(f"<li>{html.escape(a['status'])}: {html.escape(a['criterion'])}</li>" for a in vd.get("acceptance", []))
             imgs = "".join(f"<img src='{os.path.relpath(img, cdir)}' title='{html.escape(img.name)}'>"
                            for img in sorted((r["dir"] / "evidence").glob("*")) if img.suffix.lower() in (".png", ".jpg", ".jpeg"))
-            patch = r["dir"] / ("diff.patch" if (r["dir"] / "diff.patch").exists() else "diff.raw.patch")
+            patch = r["dir"] / "diff.raw.patch"
             diff = patch.read_text() if patch.exists() else ""
             cols.append(
                 f"<div class='col'><h3>{html.escape(m['variant'])}/{m['n']} <small>({html.escape(r['label'] or '-')})</small></h3>"
