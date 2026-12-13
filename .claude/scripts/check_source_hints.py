@@ -215,10 +215,14 @@ def _article_fetcher():
     return fetch_article_context
 
 
+# robots.txt が拒否したページは WebFetch などで開き直さない（取得の方針を検査の外で破らない）
+ROBOTS_DENIED = "robots.txt がこの User-Agent の取得を許可していません"
+
+
 def fetch_page(url: str) -> str:
     fetcher = _article_fetcher()
     if not fetcher._robots_allows(url):
-        raise PermissionError("robots.txt がこの User-Agent の取得を許可していません")
+        raise PermissionError(ROBOTS_DENIED)
     req = urllib.request.Request(url, headers={
         "User-Agent": fetcher.USER_AGENT,
         "Accept-Language": "ja,en;q=0.8",
@@ -393,8 +397,10 @@ def main(argv):
                 failures += 1
             elif unsure:
                 warned += 1
+                todo = ("開かずに表記のまま通す" if ROBOTS_DENIED in unsure
+                        else "開いて英語なら「・英語」を付ける")
                 print(f"WARN {post.name}: 一覧に無いサイトの言語を確かめられない"
-                      f"（{unsure}）。開いて英語なら「・英語」を付ける （{title} — {url}）")
+                      f"（{unsure}）。{todo} （{title} — {url}）")
         for line in malformed_lines_of(post):
             warned += 1
             print(f"WARN {post.name}: 番号付き項目に見えるが検査できない行 「{line.strip()}」")

@@ -503,6 +503,24 @@ class TestMainProbeLang(unittest.TestCase):
         self.assertIn("WARN", out.getvalue())
         self.assertIn("言語を確かめられない", out.getvalue())
         self.assertIn("403", out.getvalue())
+        self.assertIn("開いて英語なら", out.getvalue())
+
+    def test_robots_denied_page_is_left_as_is(self):
+        root = Path(__file__).resolve().parents[2]
+        post = write_post("1. [英語の記事](https://malspark.com/blog/x/) (はてブ)<br>\n")
+        self.addCleanup(os.unlink, post)
+        cwd = os.getcwd()
+        os.chdir(root)
+        self.addCleanup(os.chdir, cwd)
+        out = io.StringIO()
+        with mock.patch.object(check_source_hints, "fetch_page",
+                               side_effect=PermissionError(
+                                   "robots.txt がこの User-Agent の取得を許可していません")), \
+                redirect_stdout(out):
+            rc = check_source_hints.main(["--probe-lang", str(post)])
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertIn("開かずに表記のまま通す", out.getvalue())
+        self.assertNotIn("開いて英語なら", out.getvalue())
 
     def test_without_flag_nothing_is_fetched(self):
         rc, out, f = self.run_main("はてブ", page("en", EN_BODY), probe=False)

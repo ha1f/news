@@ -48,16 +48,17 @@ API_BASE = "https://api.github.com"
 API_TIMEOUT = 15
 FULL_SHA_RE = re.compile(r"\A[0-9a-f]{40}\Z")
 
-# 既定値は実測に合わせる（.claude/notes/develop-issue.md）:
+# 既定値は実測に合わせる（実測はこのコメントが正本）:
 #   - PR の jekyll-build-check は push から2分弱で completed（実測 2026-09-26）
 #   - マージ後の pages.yml は run の出現がマージ後 2〜19 秒、completed まで 47〜77 秒
 #     （実測 2026-09-22、12件）
 # push 直後を1回目として 30 秒間隔で引くと、pages.yml は3〜4回、build は5回前後で当たる。
 DEFAULT_INTERVAL = 30
 DEFAULT_TIMEOUT = 600
-# run の出現は実測で最大19秒。120 秒待って現れないのは「まだ」ではなく、SHA 違いか
-# workflow が起動していない（base が main でない PR には CI が付かない等）ので、
-# 全体の timeout を使い切る前に not_found として返す。
+# run の出現は平常 20 秒以内。120 秒待って現れないのは多くの場合 SHA 違いか workflow が
+# 起動していない（base が main でない PR には CI が付かない等）ので、全体の timeout を
+# 使い切る前に not_found として返す。PR 作成直後だけ 4 分かかった例があり（PR #755）、
+# その場合は呼び出し側が --appear-timeout で 1 回待ち直す（notes の run 完了待ちの項）。
 DEFAULT_APPEAR_TIMEOUT = 120
 
 EXIT = {"success": 0, "failed": 1, "usage": 2, "not_found": 3, "running": 4}
