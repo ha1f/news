@@ -16,7 +16,7 @@ description: "複数ソースのフィードを取得し、好みファイルに
 - `--profile alice` → `profiles/alice.md` を使用
 - `--profile path/to/pref.md` → 指定パスを使用
 - 引数なし → `preferences.md`
-- `--paid` → 有料フィードの run。手順2の `--list` と手順3の `fetch_feeds.py` に `--paid` を付ける（手順2-6）。呼び出し元（`paid_daily.py`）が args で渡さず指示文で伝えることもあり、その場合も同じ
+- `--paid` → 有料フィードの run。手順2の `--list` と手順3の `fetch_feeds.py` に `--paid` を付ける（手順2の6）。呼び出し元（`paid_daily.py`）が args で渡さず指示文で伝えることもあり、その場合も同じ
 
 プロファイルが指定された場合、`--profile` オプションを受け付けるスクリプト（`recent_urls.py`・`recent_topics.py`・`preference_hash.py`）にはそのオプションを付与する。`fetch_feeds.py` は `--profile` を受け付けないため付与しない。
 
@@ -206,7 +206,7 @@ python3 .claude/skills/curate-news/scripts/fetch_feeds.py --source hatena --cate
 (はてブ・英語)               はてブ経由だがリンク先が英語のサイト
 ```
 
-表記の検査（`check_source_hints.py --probe-lang`）は `_posts/` を対象にするので、publish-pages が書き出したあとに publish-pages の手順で行う（このスキルは `_posts/` を作らない）。
+表記の検査（`check_source_hints.py --probe-lang`）は `_posts/` を対象にするので、publish-pages が書き出したあとに publish-pages の手順で行う（このスキルは `_posts/` を作らない）。検査の結果の扱いはこの節が正本で、publish-pages はここを参照する。`NG` は「あるべき」の表記に直す。`WARN … 言語を確かめられない` は理由で分ける: robots.txt の拒否なら開かずに表記のまま通す（取得の方針を検査の外で破らない）。403・タイムアウトなどで開けなかったページは WebFetch などで開き、本文が英語なら `・英語` を付ける。
 
 #### その他
 
