@@ -452,6 +452,38 @@ def build_prompt(cfg, task, variant, evidence_dir, env):
     return "\n\n".join(p for p in [entry, task["prompt"].strip(), common.strip(), env_note(cfg, env)] if p)
 
 
+def read_results(transcript):
+    results = []
+    for line in transcript.read_text(errors="replace").splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "result":
+            results.append(ev)
+    return results
+
+
+def merge_results(results):
+    """A session emits another result event each time a background task wakes it after the first answer.
+    Turns, time and tokens are per event; total_cost_usd and modelUsage are already cumulative."""
+    if not results:
+        return None
+    merged = dict(results[-1])
+    merged["num_turns"] = sum(r.get("num_turns") or 0 for r in results)
+    merged["duration_ms"] = sum(r.get("duration_ms") or 0 for r in results)
+    usage = {}
+    for r in results:
+        for k, v in (r.get("usage") or {}).items():
+            if isinstance(v, (int, float)):
+                usage[k] = usage.get(k, 0) + v
+    merged["usage"] = usage
+    merged["result"] = "\n\n".join(r.get("result") or "" for r in results).strip()
+    merged["is_error"] = any(r.get("is_error") for r in results[-1:])
+    merged["result_events"] = len(results)
+    return merged
+
+
 def run_agent(cfg, cmd, prompt, cwd, env, transcript, timeout_min):
     """Run headless claude, stream the transcript to a file, return (status, result_event)."""
     transcript.parent.mkdir(parents=True, exist_ok=True)
@@ -472,14 +504,7 @@ def run_agent(cfg, cmd, prompt, cwd, env, transcript, timeout_min):
             except subprocess.TimeoutExpired:
                 os.killpg(proc.pid, signal.SIGKILL)
             status = "timeout"
-    result = None
-    for line in transcript.read_text(errors="replace").splitlines():
-        try:
-            ev = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if ev.get("type") == "result":
-            result = ev
+    result = merge_results(read_results(transcript))
     if result and result.get("is_error") and status == "ok":
         status = "error"
     return status, result, time.time() - started
@@ -500,7 +525,8 @@ def result_metrics(result, wall):
         "cache_creation_tokens": usage.get("cache_creation_input_tokens"),
         "models": {m: {"cost_usd": u.get("costUSD"), "output_tokens": u.get("outputTokens")} for m, u in (result.get("modelUsage") or {}).items()},
         "subagents": (result.get("subagent_stats") or {}).get("spawned"),
-        "result_text": (result.get("result") or "")[-2000:],
+        "result_events": result.get("result_events", 1),
+        "result_text": (result.get("result") or "")[-4000:],
     }
 
 
@@ -637,7 +663,9 @@ def cmd_analyze(cfg, paths, args):
         if m["variant"] == "_reference" or m["pr"] not in tasks:
             continue
         t, p = tasks[m["pr"]]
-        m.update(analyze_transcript(mpath.parent / "transcript.jsonl", t, p, paths))
+        transcript = mpath.parent / "transcript.jsonl"
+        m.update(result_metrics(merge_results(read_results(transcript)), m.get("wall_sec") or 0))
+        m.update(analyze_transcript(transcript, t, p, paths))
         write_json(mpath, m)
     log("re-analyzed transcripts")
 
