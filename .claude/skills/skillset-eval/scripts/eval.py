@@ -83,6 +83,7 @@ def load_config(path):
     # Each slot is the env one concurrent run gets on top of `env` (a simulator of its own, for one).
     agent["slots"] = agent.get("slots") or [{}] * int(agent.get("concurrency") or 1)
     agent.setdefault("prompt_note", "")
+    agent.setdefault("min_free_gb", 40)
     cfg.setdefault("commands", {})
     cfg.setdefault("env", {})
     cfg["mcp_config"] = rel(cfg.get("mcp_config")) if cfg.get("mcp_config") else None
@@ -139,6 +140,19 @@ class Paths:
 
     def ref_work(self, pr):
         return self.work / "runs" / hashlib.sha1(f"{self.out}/{pr}/reference".encode()).hexdigest()[:12]
+
+
+def derived_data(paths, slot):
+    """One build cache per slot, reused by every run on it: a cache per run costs 10-20 GB each and fills the disk."""
+    key = hashlib.sha1(json.dumps(slot or {}, sort_keys=True).encode()).hexdigest()[:8]
+    return paths.work / "derived-data" / key
+
+
+def ensure_free_space(cfg, paths, what):
+    free_gb = shutil.disk_usage(paths.work if paths.work.exists() else paths.work.parent).free / 1e9
+    if free_gb < cfg["agent"]["min_free_gb"]:
+        sys.exit(f"{what}: only {free_gb:.0f} GB free under {paths.work} (agent.min_free_gb = {cfg['agent']['min_free_gb']}). "
+                 "Free space, then rerun; finished steps are kept.")
 
 
 def is_inside(a, b):
@@ -558,6 +572,7 @@ def _one_run(cfg, paths, task, private, variant, n, slot):
     out = paths.run_out(pr, variant["name"], n)
     if (out / "metrics.json").exists():
         return
+    ensure_free_space(cfg, paths, f"run {pr}/{variant['name']}/{n}")
     work = paths.run_work(pr, variant["name"], n)
     if work.exists():
         work = work.with_name(work.name + f"-{int(time.time())}")  # a crashed earlier attempt; start clean beside it
@@ -566,7 +581,7 @@ def _one_run(cfg, paths, task, private, variant, n, slot):
     log(f"run {pr}/{variant['name']}/{n}: preparing {tree}")
     base = export_tree(cfg, task["base_commit"], tree, variant)
     env = agent_env(cfg, variant_home(paths, variant),
-                    {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work), "EVAL_DERIVED_DATA": str(work / "derived-data"),
+                    {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work), "EVAL_DERIVED_DATA": str(derived_data(paths, slot)),
                      **{k: str(x) for k, x in slot.items()}, **{k: str(x) for k, x in (variant.get("env") or {}).items()}})
     if cfg["commands"].get("setup"):
         sh(cfg["commands"]["setup"], cwd=tree, env=dict(os.environ, **env, HOME=str(Path.home())), check=False, timeout=3600)
@@ -713,6 +728,7 @@ def cmd_reference(cfg, paths, args):
         out = paths.ref_out(task["pr"])
         if (out / "metrics.json").exists():
             continue
+        ensure_free_space(cfg, paths, f"reference {task['pr']}")
         work = paths.ref_work(task["pr"])
         if work.exists():
             work = work.with_name(work.name + f"-{int(time.time())}")
@@ -726,7 +742,7 @@ def cmd_reference(cfg, paths, args):
         out.mkdir(parents=True, exist_ok=True)
         if task.get("ui"):
             env = agent_env(cfg, variant_home(paths, judge_variant), {"EVAL_EVIDENCE_DIR": str(evidence), "EVAL_WORK_DIR": str(work),
-                                                                      "EVAL_DERIVED_DATA": str(work / "derived-data"),
+                                                                      "EVAL_DERIVED_DATA": str(derived_data(paths, cfg["agent"]["slots"][0])),
                                                                       **{k: str(x) for k, x in cfg["agent"]["slots"][0].items()}})
             if cfg["commands"].get("setup"):
                 sh(cfg["commands"]["setup"], cwd=tree, env=dict(os.environ, **env, HOME=str(Path.home())), check=False, timeout=3600)
@@ -781,7 +797,7 @@ def cmd_measure(cfg, paths, args):
             log(f"{out}: tree is gone, skipping")
             continue
         work = tree.parent
-        env = dict(os.environ, EVAL_DERIVED_DATA=str(work / "derived-data"), EVAL_WORK_DIR=str(work),
+        env = dict(os.environ, EVAL_DERIVED_DATA=str(derived_data(paths, m.get("slot") or cfg["agent"]["slots"][0])), EVAL_WORK_DIR=str(work),
                    **{k: str(v) for k, v in {**cfg["env"], **(m.get("slot") or {})}.items()})
         log(f"measure {m['pr']}/{m['variant']}/{m['n']}")
         checks = {"lint": run_check(cfg, "lint", tree, env, out / "lint.log")}
@@ -866,6 +882,7 @@ def cmd_judge(cfg, paths, args):
             result_path = jdir / f"{label}.json"
             if result_path.exists():
                 continue
+            ensure_free_space(cfg, paths, f"judge {pr}/{label}")
             work = paths.work / "judge" / hashlib.sha1(f"{paths.out}/{pr}/{label}".encode()).hexdigest()[:12]
             tree, inp = work / "repo", work / "input"
             if not tree.exists():
@@ -904,6 +921,7 @@ def cmd_judge(cfg, paths, args):
                 continue
             verdict["_judge"] = {"status": status, **result_metrics(result, wall)}
             write_json(result_path, verdict)
+            shutil.rmtree(work, ignore_errors=True)  # a full tree per candidate; the verdict is all that is kept
 
 
 # ---------------------------------------------------------------- report

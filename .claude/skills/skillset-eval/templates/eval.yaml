@@ -56,6 +56,7 @@ agent:
   slots: []                      # 並列の 1 枠ごとに上書きする環境変数。枠の数だけ並列に動く。シミュレータを使う repo は枠ごとに別の機体を割り当てる
   #  - {EVAL_SIMULATOR_UDID: <機体 A の UDID>}
   #  - {EVAL_SIMULATOR_UDID: <機体 B の UDID>}
+  min_free_gb: 40                # work_root の空きがこれを切ったら run・reference・judge を止める
   prompt_note: ""                # 実装の指示の末尾に足す、環境の決まり。${VAR} は枠の環境変数で埋まる（例: 使ってよい機体・xcodebuild に付ける引数）
 
 env: {}                          # エージェントとコマンドに渡す環境変数（シミュレータ名など）
@@ -63,7 +64,7 @@ env: {}                          # エージェントとコマンドに渡す環
 commands:                        # repo 固有なのはここだけ。cwd は作業ツリー
   prepare: null                  # git archive に入らない必要ファイル（gitignore されたもの）を $EVAL_SOURCE_REPO から写す
   setup: null                    # 依存の解決。エージェントの前に実行する
-  build: null                    # 例: make build。$EVAL_DERIVED_DATA（実行ごとの中間ファイルの置き場）を使える
+  build: null                    # 例: make build。$EVAL_DERIVED_DATA（枠ごとに 1 つで使い回すビルドの中間ファイルの置き場）を使える
   test: null
   lint: null                     # 自動修正。採点の前に全候補へかける（点数には含めない）
   timeout_min: 60

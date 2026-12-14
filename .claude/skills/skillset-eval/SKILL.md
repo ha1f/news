@@ -50,4 +50,4 @@ merge 済みの PR に紐づく issue だけを各条件のエージェントに
   report.md, compare/<PR>.html
 ```
 
-作業ツリーと条件ごとの HOME は `work_root`（既定は `/var/tmp/skillset-eval/`）に置く。Claude Code は作業ディレクトリの親をたどって `.claude/` と `CLAUDE.md` を読むので、本物の HOME の下に置くと評価する側の設定が全条件に入る。出力ディレクトリの外に置くのは、エージェントが親ディレクトリをたどって答えを見つけないようにするため。
+作業ツリーと条件ごとの HOME は `work_root`（既定は `/var/tmp/skillset-eval/`）に置く。ビルドの中間ファイルは回ごとに 10GB を超えるので、`$EVAL_DERIVED_DATA` は並列の枠ごとに 1 つにして使い回し、採点の tree は採点が済んだら消す。空きが `agent.min_free_gb` を切ったら各段は止まる。Claude Code は作業ディレクトリの親をたどって `.claude/` と `CLAUDE.md` を読むので、本物の HOME の下に置くと評価する側の設定が全条件に入る。出力ディレクトリの外に置くのは、エージェントが親ディレクトリをたどって答えを見つけないようにするため。
