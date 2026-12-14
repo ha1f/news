@@ -213,17 +213,25 @@ layout: default
   {%- endif -%}
   {%- capture nl -%}
 {% endcapture -%}
-  {%- assign later_posts = site.posts | where_exp: "p", "p.follow_ups != nil" | reverse -%}
-  {%- for lp in later_posts -%}
+  {%- comment -%}site.posts は新しい順。このページまで来たら打ち切り、表示は古い順にするため投稿ごとのまとまりを前に足す{%- endcomment -%}
+  {%- for lp in site.posts -%}
+    {%- unless lp.follow_ups -%}{%- continue -%}{%- endunless -%}
     {%- assign lp_epoch = lp.date | date: '%s' | plus: 0 -%}
-    {%- if lp_epoch <= page_epoch_l -%}{%- continue -%}{%- endif -%}
+    {%- if lp_epoch <= page_epoch_l -%}{%- break -%}{%- endif -%}
     {%- assign lp_age = lp_epoch | minus: page_epoch_l -%}
-    {%- if lp_age > 15552000 -%}{%- break -%}{%- endif -%}
+    {%- if lp_age > 15552000 -%}{%- continue -%}{%- endif -%}
+    {%- comment -%}表示名の引き当て（site.pages の走査）は、このページを指す表記があると分かってからにする（全ページ×全後日の投稿で回すとビルドが重くなる）{%- endcomment -%}
     {%- if lp.profile == page.profile -%}
       {%- assign want_label = page_md_l -%}
-      {%- assign show_label = lp.date | date: '%-m/%-d' -%}
     {%- else -%}
       {%- assign want_label = page_feed_title | append: ' ' | append: page_md_l -%}
+    {%- endif -%}
+    {%- assign want_marker = '続報（' | append: want_label | append: '掲載）' -%}
+    {%- unless lp.content contains want_marker -%}{%- continue -%}{%- endunless -%}
+    {%- assign lp_entries = '' -%}
+    {%- if lp.profile == page.profile -%}
+      {%- assign show_label = lp.date | date: '%-m/%-d' -%}
+    {%- else -%}
       {%- if lp.profile -%}
         {%- assign lp_feed_title = site.pages | where: "profile", lp.profile | where: "layout", "profile" | first -%}
         {%- assign lp_feed_title = lp_feed_title.title -%}
@@ -232,8 +240,6 @@ layout: default
       {%- endif -%}
       {%- assign show_label = lp.date | date: '%-m/%-d' | prepend: ' ' | prepend: lp_feed_title -%}
     {%- endif -%}
-    {%- assign want_marker = '続報（' | append: want_label | append: '掲載）' -%}
-    {%- unless lp.content contains want_marker -%}{%- continue -%}{%- endunless -%}
     {%- for pair in lp.follow_ups -%}
       {%- assign lk = pair[0] | plus: 0 -%}
       {%- if lp.content contains '<li>' -%}
@@ -249,8 +255,9 @@ layout: default
       {%- assign lp_label = lp_item | split: '続報（' | slice: 1 | first | split: '掲載）' | first -%}
       {%- if lp_label != want_label -%}{%- continue -%}{%- endif -%}
       {%- capture later_link -%}<a class="follow-up-later-link" href="{{ lp.url | relative_url }}#article-{{ lk }}">{{ show_label }}</a>{%- endcapture -%}
-      {%- assign later_entries = later_entries | append: pair[1] | append: 'FUL_KEY' | append: later_link | append: 'FUL_SEP' -%}
+      {%- assign lp_entries = lp_entries | append: pair[1] | append: 'FUL_KEY' | append: later_link | append: 'FUL_SEP' -%}
     {%- endfor -%}
+    {%- assign later_entries = later_entries | prepend: lp_entries -%}
   {%- endfor -%}
   {%- assign later_entries = later_entries | split: 'FUL_SEP' -%}
 
