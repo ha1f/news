@@ -89,7 +89,7 @@ PNG は Read ツールでそのまま見られる（Pillow の有無・健全性
 
 ローカルの Chromium は CI と同じ版ではない（CI は workflow の `PLAYWRIGHT_VERSION`（Renovate が上げる）を、ローカルは `playwright --version` と `ls /opt/pw-browsers` を見る。実測 2026-10-25: 1.63.0 / `chromium-1243` 対 1.64.1）ので、最終確認は artifact のほうが CI の見え方に近い。
 
-artifact に写るのは、その branch の `_posts/` をビルドした結果だけ。「これから生成される記事」の見え方を変える変更（publish-pages のタイトル生成ルール等）は `_posts/` を1件も触らないので、**artifact は main と同じ絵のままで、変更後の姿を1件も確認できない**（実走で PR #365 がこれに当たった）。この種の変更は、当日分の front matter を新形式に差し替えたローカルビルドで補う。
+artifact の記事ページは最新の投稿1件だけ。過去の記事にだけ出る表示（後日の続報 #770 など）は写らないので、該当する過去のページをローカルで撮る。artifact に写るのは、その branch の `_posts/` をビルドした結果だけ。「これから生成される記事」の見え方を変える変更（publish-pages のタイトル生成ルール等）は `_posts/` を1件も触らないので、**artifact は main と同じ絵のままで、変更後の姿を1件も確認できない**（実走で PR #365 がこれに当たった）。この種の変更は、当日分の front matter を新形式に差し替えたローカルビルドで補う。
 
 CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「プロファイル1件」は配信ページ（`profiles/<名前>.html`）。**プロファイルの日次ページ（`*-news-<名前>.md`）は撮影対象に入っていない**ので、`page.profile` で分岐する `_layouts/post.html` の変更は artifact に1枚も写らない。ローカルで `2026/MM/DD/news-<名前>.html` を撮って補う（実測 2026-11-28、#715）。
 
@@ -104,7 +104,7 @@ CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「
 - 読みどころの欠落: `python3 .claude/scripts/check_article_notes.py`
 - ソース表記の不一致: `python3 .claude/scripts/check_source_hints.py`。`--probe-lang` を付けると、一覧（link-languages.md）にもソース定義にも無いサイトのリンク先を開いて言語を決める（#726。配信の手順はこれ、CI は付けずに `(はてブ)` と `(はてブ・英語)` の両方を通す）。11月〜12/01 の全投稿で 68 ページを開いて約 20 秒（`?hl=ja` 等の日本語版 URL と `.jp` は開かずに日本語）。speakerdeck の日本語スライドは `lang="en"` なので、かなの数で日本語に倒している
 - title が日付のままになっていないか: `python3 .claude/scripts/check_post_titles.py`
-- 続報の日付リンク（#559・#659）: `python3 .claude/scripts/check_follow_up_links.py <_site>`。CI にも publish の手順にも未配線（workflow は保護パス）なので、`_layouts/post.html` の続報の置き換えや配信ページ `profiles/*.md` の `title` に触ったら手で回す。**`title` を変えると過去の「続報（起業家 M/D掲載）」が黙ってリンクでなくなり**、ここで初めて NG として見える。前回の記事の着地点（`#article-N`、front matter の `follow_ups` から #712）が実在するかもここで見る（件数は「着地点付き」）
+- 続報の日付リンク（#559・#659）: `python3 .claude/scripts/check_follow_up_links.py <_site>`。CI にも publish の手順にも未配線（workflow は保護パス）なので、`_layouts/post.html` の続報の置き換えや配信ページ `profiles/*.md` の `title` に触ったら手で回す。**`title` を変えると過去の「続報（起業家 M/D掲載）」が黙ってリンクでなくなり**、ここで初めて NG として見える。前回の記事の着地点（`#article-N`、front matter の `follow_ups` から #712）が実在するかもここで見る（件数は「着地点付き」）。前回の記事の末尾の「後日の続報」（#770）が着地点付きの続報リンクと揃っているかも同じコマンドで見る（#770 より前のレイアウトでビルドしたサイトに当てると、後日の続報が無いので着地点付きの件数ぶん NG になる）
 - 過去の日付の投稿に載せた URL の再掲: `python3 .claude/scripts/check_repeat_urls.py`（#40。判定の正本は curate-news の `published_urls.py`。CI には未配線。`--all` は過去の再掲を全部数えるので 300 件超で落ちる）
   （`check_article_notes.py` / `check_source_hints.py` / `check_post_titles.py` / `check_repeat_urls.py` の4つは引数なしで当日 JST 分を検査。`_posts/{YYYY-MM-DD}-*.md` を渡せば日付を固定できる。`--all` で全投稿）
 - 人物・会社名の表記の揺れ: `python3 .claude/scripts/check_name_variants.py`（#664。表は `.claude/skills/curate-news/references/names.md`。引数なしで当日 JST 分、`--all` で全投稿。過去の投稿には揺れが残っている（2026-11-17 時点で 197 件）ので `--all` は落ちる。CI には未配線）。`check_topic_repeats.py` も同じ表で揺れを揃えてから固有名を照合する
@@ -152,5 +152,6 @@ CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「
 
 ## Liquid の癖
 
+- **レイアウトから他の投稿の `post.content` を読むと、描画順しだいで Markdown のことも変換後の HTML のこともある**（Jekyll 3 は投稿を古い順に描画するので、このページより新しい投稿はまだ Markdown、古い投稿は HTML）。どちらの形でも動くように書く。片方の分岐だけに絞ったビルドで出力が変わらないかを確かめると、どちらも効いていることが分かる（実測 2026-12-14 #770: 後日の投稿から記事を切り出す処理は、通常のビルドでは Markdown の分岐しか通らなかった。HTML の分岐は `markdownify` で強制して確かめた）
 - **GitHub Pages が使う Liquid 4.0.4（`pages.github.com/versions`。Jekyll 3.10.0）には `remove_last` / `replace_last` が無い**（Liquid 5 系で追加されたフィルタ。`remove_first` はある）。**未定義のフィルタはエラーにならず入力をそのまま返す**ので、全角括弧のせいではなく ASCII でも黙って無変更になり気づきにくい（実測 2026-10-18: `Liquid::StandardFilters.method_defined?(:remove_last)` → false、ASCII の `"ab(x)" | remove_last: "(x)"` も `ab(x)` のまま）。末尾の語を外すときは `replace: x, ''` を使う（全出現を消すので、末尾以外にも同じ語が出うる文字列には使わない）
 - **フィルタの挙動は `jekyll build` を回さず `ruby -e` で確かめられる**（`gem install --no-document liquid:4.0.4` の後、`require "liquid"; puts Liquid::Template.parse(%q({{ ... }})).render`）。**このコンテナは `LANG` が空で Ruby の既定 encoding が US-ASCII** なので、日本語リテラルを含む `-e` は `invalid multibyte char (US-ASCII)` で落ちる。`LANG=C.UTF-8 ruby -e ...` と同じ行で付ける（実測 2026-10-18）

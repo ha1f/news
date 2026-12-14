@@ -19,6 +19,12 @@
 profiles/{name}.md の title（_layouts/post.html と同じ）。知らない名前は NG。
 配信ページの title を変えると、過去の名前付きの表記はリンクでなくなり、ここで NG になる。
 
+逆向きの導線「後日の続報: M/D」(#770) も照らし合わせる（check_later_links）。着地点付きの続報リンク
+（後日のページの記事 k → 前回のページの記事 n）と、前回のページの記事 n にある「後日の続報」のリンク
+（→ 後日のページの記事 k）は揃っているはず（同じ後日のページに続報が2本あれば、後日の続報は
+先の1本だけを指す）。片方しか無ければ NG（_layouts/post.html の
+逆引きが follow_ups や表記を読み損ねた）。
+
 使い方:
   python3 .claude/scripts/check_follow_up_links.py [_site]
 """
@@ -40,6 +46,8 @@ PROFILE_RE = re.compile(r'^profile:\s*"?([\w-]+)"?\s*$', re.M)
 ANCHOR_RE = re.compile(r"^article-\d+$")
 # 検査するのは本文だけ。meta description や JSON-LD に入った抜粋はリンクにできない場所なので外す
 BODY_RE = re.compile(r'itemprop="articleBody">(.*?)</article>', re.S)
+ITEM_RE = re.compile(r'<li id="(article-\d+)">(.*?)(?=<li id="article-\d+">|</ol>|</ul>|$)', re.S)
+LATER_RE = re.compile(r'<a class="follow-up-later-link" href="(?P<href>[^"]+)">')
 
 
 MAX_AGE = datetime.timedelta(days=180)
@@ -144,12 +152,66 @@ def check(site, names=None):
     return errors, linked, unlinked - bare_errors, anchored
 
 
+def _items(path):
+    """日次ページの記事 id → その記事の HTML"""
+    body = BODY_RE.search(path.read_text(encoding="utf-8"))
+    return dict(ITEM_RE.findall(body[1] if body else ""))
+
+
+def _target(href):
+    """'/news/YYYY/MM/DD/news.html#article-N' → ((date, フィード名), 'article-N')。形が違えば None"""
+    page, _, fragment = href.partition("#")
+    key = page_key(page)
+    return (key, fragment) if key and ANCHOR_RE.match(fragment) else None
+
+
+def check_later_links(site):
+    """着地点付きの続報リンクと「後日の続報」(#770) が1対1で揃っているか。(errors, 後日の続報の件数)"""
+    site = Path(site)
+    pages = {}
+    for path in site.glob("[0-9][0-9][0-9][0-9]/*/*/news*.html"):
+        key = page_key(path.relative_to(site))
+        if key:
+            pages[key] = path
+    forward, backward = set(), set()  # (後日のページ, 記事 k, 前回のページ, 記事 n)
+    errors = []
+    for key, path in sorted(pages.items()):
+        rel = path.relative_to(site)
+        for art, html in _items(path).items():
+            m = LINKED_RE.search(html)
+            if m:
+                t = _target(m["href"])
+                if t:
+                    forward.add((key, art, t[0], t[1]))
+            for later in LATER_RE.finditer(html):
+                t = _target(later["href"])
+                if t is None:
+                    errors.append(f"{rel}#{art}: 後日の続報のリンク先が記事（日次ページ#article-N）でない: {later['href']}")
+                    continue
+                backward.add((t[0], t[1], key, art))
+
+    def name(key, art):
+        return f"{pages[key].relative_to(site) if key in pages else key}#{art}"
+
+    # 同じ後日のページに続報が2本あると、後日の続報は日付を1つにして先の記事に着かせる。
+    # 前向きのリンクは、同じ後日のページへの後日の続報があれば揃っているとみなす
+    backward_pages = {(src, dst, dart) for src, _, dst, dart in backward}
+    for src, sart, dst, dart in sorted(forward):
+        if (src, dst, dart) not in backward_pages and dst in pages:
+            errors.append(f"{name(dst, dart)}: {name(src, sart)} から続報として指されているのに「後日の続報」が無い")
+    for src, sart, dst, dart in sorted(backward - forward):
+        errors.append(f"{name(dst, dart)}: 「後日の続報」の {name(src, sart)} はここを指す着地点付きの続報リンクを持たない")
+    return errors, len(backward)
+
+
 def main():
     site = sys.argv[1] if len(sys.argv) > 1 else "_site"
     errors, linked, unlinked, anchored = check(site)
+    later_errors, later = check_later_links(site)
+    errors += later_errors
     for e in errors:
         print("NG", e)
-    print(f"リンク {linked} 件（うち前回の記事の着地点付き {anchored} 件） / 指すフィードに掲載日のページが無く文字のまま {unlinked} 件 / 失敗 {len(errors)} 件")
+    print(f"リンク {linked} 件（うち前回の記事の着地点付き {anchored} 件） / 指すフィードに掲載日のページが無く文字のまま {unlinked} 件 / 後日の続報 {later} 件 / 失敗 {len(errors)} 件")
     return 1 if errors else 0
 
 

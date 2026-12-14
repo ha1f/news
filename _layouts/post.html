@@ -191,6 +191,76 @@ layout: default
     {%- assign post_body = post_body | replace: '">FOLLOW_UP_IN_LINK（', '">続報（' -%}
   {%- endif -%}
 
+  {%- comment -%}
+    逆向きの導線: 後日の投稿がこのページの記事を続報として指していれば、その記事の末尾に
+    「後日の続報: M/D」を出して続報の記事（#article-N）へ進めるようにする (#770)。
+    後日の投稿 L の front matter の follow_ups（L の記事番号 k: 前回の記事番号 n）のうち、L の記事 k の
+    先頭の続報の表記が、このページを指すもの（同じフィードなら「続報（M/D掲載）」、別のフィードなら
+    「続報（{このフィードの表示名} M/D掲載）」, #659）だけを拾う。上の置き換えと同じく180日まで。
+    180日以内に同じ M/D は2度来ないので、表記の M/D がこのページの日付と一致すれば指す先はこのページに決まる。
+    L の content はレンダリング順によって Markdown のことも HTML のこともあるので、両方の形で記事 k を切り出す。
+    表示は「続報（」の形を避ける（check_follow_up_links.py が前向きの表記として数えるため）。
+    続報が複数あれば古い順にすべて並べる。
+  {%- endcomment -%}
+  {%- assign later_entries = '' -%}
+  {%- assign page_epoch_l = page.date | date: '%s' | plus: 0 -%}
+  {%- assign page_md_l = page.date | date: '%-m/%-d' -%}
+  {%- if page.profile -%}
+    {%- assign page_feed_title = site.pages | where: "profile", page.profile | where: "layout", "profile" | first -%}
+    {%- assign page_feed_title = page_feed_title.title -%}
+  {%- else -%}
+    {%- assign page_feed_title = 'メイン' -%}
+  {%- endif -%}
+  {%- capture nl -%}
+{% endcapture -%}
+  {%- comment -%}site.posts は新しい順。このページまで来たら打ち切り、表示は古い順にするため投稿ごとのまとまりを前に足す{%- endcomment -%}
+  {%- for lp in site.posts -%}
+    {%- unless lp.follow_ups -%}{%- continue -%}{%- endunless -%}
+    {%- assign lp_epoch = lp.date | date: '%s' | plus: 0 -%}
+    {%- if lp_epoch <= page_epoch_l -%}{%- break -%}{%- endif -%}
+    {%- assign lp_age = lp_epoch | minus: page_epoch_l -%}
+    {%- if lp_age > 15552000 -%}{%- continue -%}{%- endif -%}
+    {%- comment -%}表示名の引き当て（site.pages の走査）は、このページを指す表記があると分かってからにする（全ページ×全後日の投稿で回すとビルドが重くなる）{%- endcomment -%}
+    {%- if lp.profile == page.profile -%}
+      {%- assign want_label = page_md_l -%}
+    {%- else -%}
+      {%- assign want_label = page_feed_title | append: ' ' | append: page_md_l -%}
+    {%- endif -%}
+    {%- assign want_marker = '続報（' | append: want_label | append: '掲載）' -%}
+    {%- unless lp.content contains want_marker -%}{%- continue -%}{%- endunless -%}
+    {%- assign lp_entries = '' -%}
+    {%- if lp.profile == page.profile -%}
+      {%- assign show_label = lp.date | date: '%-m/%-d' -%}
+    {%- else -%}
+      {%- if lp.profile -%}
+        {%- assign lp_feed_title = site.pages | where: "profile", lp.profile | where: "layout", "profile" | first -%}
+        {%- assign lp_feed_title = lp_feed_title.title -%}
+      {%- else -%}
+        {%- assign lp_feed_title = 'メイン' -%}
+      {%- endif -%}
+      {%- assign show_label = lp.date | date: '%-m/%-d' | prepend: ' ' | prepend: lp_feed_title -%}
+    {%- endif -%}
+    {%- for pair in lp.follow_ups -%}
+      {%- assign lk = pair[0] | plus: 0 -%}
+      {%- if lp.content contains '<li>' -%}
+        {%- assign lp_item = lp.content | split: '<li>' -%}
+        {%- assign lp_item = lp_item[lk] -%}
+      {%- else -%}
+        {%- assign lk_next = lk | plus: 1 -%}
+        {%- assign lk_head = nl | append: lk | append: '. ' -%}
+        {%- assign lk_next_head = nl | append: lk_next | append: '. ' -%}
+        {%- assign lp_item = lp.content | split: lk_head | slice: 1 | first | split: lk_next_head | first -%}
+      {%- endif -%}
+      {%- unless lp_item contains '続報（' -%}{%- continue -%}{%- endunless -%}
+      {%- assign lp_label = lp_item | split: '続報（' | slice: 1 | first | split: '掲載）' | first -%}
+      {%- if lp_label != want_label -%}{%- continue -%}{%- endif -%}
+      {%- capture later_link -%}<a class="follow-up-later-link" href="{{ lp.url | relative_url }}#article-{{ lk }}">{{ show_label }}</a>{%- endcapture -%}
+      {%- assign lp_entries = lp_entries | append: pair[1] | append: 'FUL_KEY' | append: later_link | append: 'FUL_SEP' -%}
+    {%- endfor -%}
+    {%- assign later_entries = later_entries | prepend: lp_entries -%}
+  {%- endfor -%}
+  {%- assign later_entries = later_entries | split: 'FUL_SEP' -%}
+
   <div class="post-content e-content" itemprop="articleBody">
     {%- comment -%}
       記事ごとの着地点（#article-N）を付ける。トップページ・プロファイルページの見出しリンクは
@@ -296,6 +366,35 @@ layout: default
           {%- endif -%}
         {%- endif -%}
         {%- capture item_html -%}{{ item_head }}{%- if item_topics.size > 0 -%}<span class="article-topics">{%- for t in item_topics -%}<span class="article-topic">{{ t | escape }}</span>{%- endfor -%}</span>{%- endif -%}{{ item_tail }}{%- endcapture -%}
+      {%- endif -%}
+      {%- comment -%}後日の続報 (#770)。読みどころの段落の末尾（段落が無ければ項目の末尾）に改行して足す{%- endcomment -%}
+      {%- if later_entries.size > 0 -%}
+        {%- assign later_key = forloop.index | append: 'FUL_KEY' -%}
+        {%- assign later_links = '' -%}
+        {%- assign later_prev_label = '' -%}
+        {%- for entry in later_entries -%}
+          {%- assign entry_head = entry | slice: 0, later_key.size -%}
+          {%- if entry_head == later_key -%}
+            {%- assign entry_link = entry | remove_first: later_key -%}
+            {%- comment -%}同じ日の同じフィードに続報が2本あるときは、日付を1つにして先の記事に着かせる（「12/5・12/5」と並べない）{%- endcomment -%}
+            {%- assign entry_label = entry_link | split: '">' | last -%}
+            {%- if entry_label == later_prev_label -%}{%- continue -%}{%- endif -%}
+            {%- assign later_prev_label = entry_label -%}
+            {%- if later_links != '' -%}{%- assign later_links = later_links | append: '・' -%}{%- endif -%}
+            {%- assign later_links = later_links | append: entry_link -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- if later_links != '' -%}
+          {%- capture later_html -%}<br><span class="follow-up-later">後日の続報: {{ later_links }}</span>{%- endcapture -%}
+          {%- assign item_li = item_html | split: '</li>' | first -%}
+          {%- if item_li contains '</p>' -%}
+            {%- assign later_html = later_html | append: '</p>' -%}
+            {%- assign item_html = item_html | replace_first: '</p>', later_html -%}
+          {%- else -%}
+            {%- assign later_html = later_html | append: '</li>' -%}
+            {%- assign item_html = item_html | replace_first: '</li>', later_html -%}
+          {%- endif -%}
+        {%- endif -%}
       {%- endif -%}
       <li id="article-{{ forloop.index }}">{{- item_html -}}
     {%- endfor -%}
