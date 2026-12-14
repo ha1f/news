@@ -158,3 +158,51 @@ class NamedFeedFollowUpTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaterLinksTest(unittest.TestCase):
+    """前回の記事の「後日の続報」(#770) と、着地点付きの続報リンクの突き合わせ"""
+
+    def setUp(self):
+        self.site = tempfile.mkdtemp()
+
+    def later(self, href, label):
+        return f'<br><span class="follow-up-later">後日の続報: <a class="follow-up-later-link" href="{href}">{label}</a></span>'
+
+    def test_matching_pair_passes(self):
+        page(self.site, "2026/12/13/news.html",
+             '<ol><li id="article-1">a</li><li id="article-7">b' + self.later("/news/2026/12/14/news.html#article-2", "12/14") + '</li></ol>')
+        page(self.site, "2026/12/14/news.html",
+             '<ol><li id="article-1">x</li><li id="article-2">' + link("/news/2026/12/13/news.html#article-7", "12/13") + '</li></ol>')
+        self.assertEqual(c.check_later_links(self.site), ([], 1))
+
+    def test_missing_back_link_fails(self):
+        page(self.site, "2026/12/13/news.html", '<ol><li id="article-7">b</li></ol>')
+        page(self.site, "2026/12/14/news.html",
+             '<ol><li id="article-2">' + link("/news/2026/12/13/news.html#article-7", "12/13") + '</li></ol>')
+        errors, _ = c.check_later_links(self.site)
+        self.assertTrue(any("「後日の続報」が無い" in e for e in errors))
+
+    def test_back_link_without_forward_fails(self):
+        # 後日の続報が、続報でない記事（または別の記事）を指している
+        page(self.site, "2026/12/13/news.html",
+             '<ol><li id="article-7">b' + self.later("/news/2026/12/14/news.html#article-3", "12/14") + '</li></ol>')
+        page(self.site, "2026/12/14/news.html",
+             '<ol><li id="article-2">' + link("/news/2026/12/13/news.html#article-7", "12/13") + '</li><li id="article-3">z</li></ol>')
+        errors, _ = c.check_later_links(self.site)
+        self.assertTrue(any("持たない" in e for e in errors))
+        self.assertFalse(any("「後日の続報」が無い" in e for e in errors))
+
+    def test_two_follow_ups_same_day_need_one_back_link(self):
+        page(self.site, "2026/12/13/news.html",
+             '<ol><li id="article-7">b' + self.later("/news/2026/12/14/news.html#article-1", "12/14") + '</li></ol>')
+        page(self.site, "2026/12/14/news.html",
+             '<ol><li id="article-1">' + link("/news/2026/12/13/news.html#article-7", "12/13") + '</li>'
+             '<li id="article-2">' + link("/news/2026/12/13/news.html#article-7", "12/13") + '</li></ol>')
+        self.assertEqual(c.check_later_links(self.site), ([], 1))
+
+    def test_unanchored_forward_link_needs_no_back_link(self):
+        page(self.site, "2026/12/13/news.html", '<ol><li id="article-7">b</li></ol>')
+        page(self.site, "2026/12/14/news.html",
+             '<ol><li id="article-2">' + link("/news/2026/12/13/news.html", "12/13") + '</li></ol>')
+        self.assertEqual(c.check_later_links(self.site), ([], 0))

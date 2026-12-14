@@ -420,6 +420,17 @@ $ui-border-color: #8d8d8d; // 背景 #fdfdfd と 3.26:1
   word-break: keep-all;
 }
 
+// 前回の記事の末尾に出す「後日の続報: 12/14」(#770)。読みどころより一段小さい補助テキストにとどめ、
+// 日付のリンクだけをリンク色にする。「起業家 12/15」のような名前付きの日付の途中で折らない
+.follow-up-later {
+  font-size: $base-font-size * 0.875;
+  color: $grey-color;
+}
+
+.follow-up-later-link {
+  word-break: keep-all;
+}
+
 .profile-exclusive-note {
   font-size: $base-font-size * 0.875;
   color: $grey-color;
