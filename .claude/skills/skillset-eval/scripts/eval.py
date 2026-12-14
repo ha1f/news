@@ -738,6 +738,9 @@ def cmd_reference(cfg, paths, args):
         ref_diff = (paths.tasks / str(task["pr"]) / "reference.diff").read_text()
         if ref_diff.strip():
             sh(["git", "apply", "--whitespace=nowarn", "-"], cwd=tree, input=ref_diff)
+            # Commit it, so discarding what the evidence agent changed keeps the reference change.
+            sh(["git", "add", "-A"], cwd=tree)
+            sh(["git", "-c", "user.name=skillset-eval", "-c", "user.email=skillset-eval@localhost", "commit", "--quiet", "--no-verify", "-m", "reference"], cwd=tree)
         metrics = {"pr": task["pr"], "variant": "_reference", "n": 0, "status": "ok", "tree": str(tree), "base": base}
         out.mkdir(parents=True, exist_ok=True)
         if task.get("ui"):
@@ -757,6 +760,7 @@ def cmd_reference(cfg, paths, args):
                 sys.exit(f"reference {task['pr']}: the Claude login expired; log in again and rerun")
             metrics.update({"status": status, "evidence_cost": result_metrics(result, wall)})
             sh(["git", "checkout", "--quiet", "--", "."], cwd=tree, check=False)  # evidence agents must not change code
+            sh(["git", "clean", "-fdq"], cwd=tree, check=False)
             shutil.copytree(evidence, out / "evidence", dirs_exist_ok=True)
         diff, stat = tree_diff(tree, base)
         (out / "diff.raw.patch").write_text(diff)
