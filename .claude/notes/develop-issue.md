@@ -89,7 +89,7 @@ PNG は Read ツールでそのまま見られる（Pillow の有無・健全性
 
 ローカルの Chromium は CI と同じ版ではない（CI は workflow の `PLAYWRIGHT_VERSION`（Renovate が上げる）を、ローカルは `playwright --version` と `ls /opt/pw-browsers` を見る。実測 2026-10-25: 1.63.0 / `chromium-1243` 対 1.64.1）ので、最終確認は artifact のほうが CI の見え方に近い。
 
-artifact に写るのは、その branch の `_posts/` をビルドした結果だけ。「これから生成される記事」の見え方を変える変更（publish-pages のタイトル生成ルール等）は `_posts/` を1件も触らないので、**artifact は main と同じ絵のままで、変更後の姿を1件も確認できない**（実走で PR #365 がこれに当たった）。この種の変更は、当日分の front matter を新形式に差し替えたローカルビルドで補う。
+artifact の記事ページは最新の投稿1件だけ。過去の記事にだけ出る表示（後日の続報 #770 など）は写らないので、該当する過去のページをローカルで撮る。artifact に写るのは、その branch の `_posts/` をビルドした結果だけ。「これから生成される記事」の見え方を変える変更（publish-pages のタイトル生成ルール等）は `_posts/` を1件も触らないので、**artifact は main と同じ絵のままで、変更後の姿を1件も確認できない**（実走で PR #365 がこれに当たった）。この種の変更は、当日分の front matter を新形式に差し替えたローカルビルドで補う。
 
 CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「プロファイル1件」は配信ページ（`profiles/<名前>.html`）。**プロファイルの日次ページ（`*-news-<名前>.md`）は撮影対象に入っていない**ので、`page.profile` で分岐する `_layouts/post.html` の変更は artifact に1枚も写らない。ローカルで `2026/MM/DD/news-<名前>.html` を撮って補う（実測 2026-11-28、#715）。
 
@@ -152,5 +152,6 @@ CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「
 
 ## Liquid の癖
 
+- **レイアウトから他の投稿の `post.content` を読むと、描画順しだいで Markdown のことも変換後の HTML のこともある**（Jekyll 3 は投稿を古い順に描画するので、このページより新しい投稿はまだ Markdown、古い投稿は HTML）。どちらの形でも動くように書く。片方の分岐だけに絞ったビルドで出力が変わらないかを確かめると、どちらも効いていることが分かる（実測 2026-12-14 #770: 後日の投稿から記事を切り出す処理は、通常のビルドでは Markdown の分岐しか通らなかった。HTML の分岐は `markdownify` で強制して確かめた）
 - **GitHub Pages が使う Liquid 4.0.4（`pages.github.com/versions`。Jekyll 3.10.0）には `remove_last` / `replace_last` が無い**（Liquid 5 系で追加されたフィルタ。`remove_first` はある）。**未定義のフィルタはエラーにならず入力をそのまま返す**ので、全角括弧のせいではなく ASCII でも黙って無変更になり気づきにくい（実測 2026-10-18: `Liquid::StandardFilters.method_defined?(:remove_last)` → false、ASCII の `"ab(x)" | remove_last: "(x)"` も `ab(x)` のまま）。末尾の語を外すときは `replace: x, ''` を使う（全出現を消すので、末尾以外にも同じ語が出うる文字列には使わない）
 - **フィルタの挙動は `jekyll build` を回さず `ruby -e` で確かめられる**（`gem install --no-document liquid:4.0.4` の後、`require "liquid"; puts Liquid::Template.parse(%q({{ ... }})).render`）。**このコンテナは `LANG` が空で Ruby の既定 encoding が US-ASCII** なので、日本語リテラルを含む `-e` は `invalid multibyte char (US-ASCII)` で落ちる。`LANG=C.UTF-8 ruby -e ...` と同じ行で付ける（実測 2026-10-18）
