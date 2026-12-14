@@ -51,13 +51,13 @@
 {
   "merge_commit": "<meta.json の merge_commit>",
   "head_ref": "<meta.json の head_ref>",
-  "change_scenarios": ["<将来ありそうな仕様変更を 2〜3 個>"],
+  "change_scenarios": ["<出典のある仕様変更（出典: …）。無ければ空>"],
   "known_issues": ["<後から分かった問題点。無ければ空>"],
   "issue_review": {"verdict": "use", "reason": "<判断の理由>", "model": "<評価したモデル>"}
 }
 ```
 
-- `change_scenarios` は、そのお題の機能に将来ありそうな仕様変更を、全候補で同じものとして 2〜3 個書く（表示する条件が 1 つ増える、一覧の項目が 1 つ増える、など）。実装側には渡さない（渡すとそれに合わせて作れてしまうため）
+- `change_scenarios` には、そのお題の機能に実際に起きたか予定されている仕様変更だけを、出典を添えて書く。出典は、merge 後に同じ機能を変えた後続 PR（`followup-*.diff`）と、issue・仕様に書かれた今後の予定。選ぶ側が「ありそう」と考えた変更は書かない（採点の must-fix が、仕様に無い仮定の変更で決まってしまうため）。出典が無ければ空にする。後続 PR の実装の形は書かず、何が変わったかだけを書く。実装側には渡さない（渡すとそれに合わせて作れてしまうため）
 - `reference.diff` は `tasks/_candidates/<PR>/` からコピーする
 
 `tasks/selection.md` には、全候補について採否・種類・理由を 1 行ずつ書く。
