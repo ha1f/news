@@ -27,7 +27,7 @@ OpenAI が声で Mac を操る「Skydive」を出し、Google は「Gemini agent
 2. [Google、Gmail や予定表とつながる「Gemini agent」を投入](https://techcrunch.com/2026/12/14/googles-new-gemini-agent-takes-on-muse-and-instinct/) (TechCrunch・英語)<br>
    新設の Agent タブから店への在庫の電話確認や UCP 経由の注文までこなし、まず米加豪韓で提供
 
-3. [DeepSeek、V4.1 Flash を更新しエージェント能力を強化](https://api-docs.deepseek.com/zh-cn/updates/) (HN・英語)<br>
+3. [DeepSeek、V4.1 Flash を更新しエージェント能力を強化](https://api-docs.deepseek.com/zh-cn/updates/) (HN・中国語)<br>
    Terminal Bench 4.1 で61.1を記録、API の呼び方と価格は据え置きで deepseek-flash のまま使える
 
 4. [AI コーディングツールの設定ファイルを狙う攻撃「AI Hulud」](https://gigazine.net/news/20261214-ai-hulud/) (GIGAZINE)<br>
