@@ -347,11 +347,17 @@ class TestDetectLanguage(unittest.TestCase):
         # script 内のかなを数えると、英語のページでも「決められない」になる
         self.assertEqual(detect_language(page("en", EN_BODY)), "英語")
 
+    def test_other_languages_from_lang(self):
+        self.assertEqual(detect_language(page("zh-CN", "<p>中文内容</p>")), "中国語")
+        self.assertEqual(detect_language(page("ko", "<p>내용</p>")), "韓国語")
+        # かなが混ざれば中国語と決めない（雛形のまま zh の日本語ページ）
+        self.assertNotEqual(detect_language(page("zh", "<p>これは日本語</p>")), "中国語")
+
     def test_undecidable(self):
         # 英語の lang に少しだけかな: 引用か日本語ページか決めきれない
         self.assertIsNone(detect_language(page("en", EN_BODY + "<p>こんにちは</p>")))
-        # 英語・日本語以外
-        self.assertIsNone(detect_language(page("zh-CN", "<p>中文内容</p>")))
+        # 英語・日本語・OTHER_LANGUAGES 以外
+        self.assertIsNone(detect_language(page("de", "<p>Inhalt</p>")))
         # lang も本文もほぼ無い
         self.assertIsNone(detect_language(page(None, "<p>Hi</p>")))
         # 雛形のまま lang="en" で JS が描く日本語アプリ（見えるのはタイトルの漢字だけ）
@@ -456,6 +462,21 @@ class TestAcceptedLabels(unittest.TestCase):
         self.assertEqual(self.labels("https://malspark.com/x", name="HN", probed={}),
                          ([["英語"]], None))
 
+    def test_english_aggregator_takes_other_language_from_probe(self):
+        # HN 経由でも、開いて中国語と分かったページは「英語」でなく「中国語」
+        url = "https://api-docs.deepseek.com/zh-cn/updates/"
+        self.assertEqual(self.labels(url, name="HN", probed={url: ("中国語", None)}),
+                         ([["中国語"]], None))
+        self.assertEqual(self.labels(url, name="HN", probed={url: ("英語", None)}),
+                         ([["英語"]], None))
+
+    def test_english_aggregator_offline_accepts_other_languages(self):
+        # CI は開かないので、既定の英語に加えて差し替えた言語も通す
+        wants, reason = self.labels("https://malspark.com/x", name="HN")
+        self.assertEqual(wants[0], ["英語"])
+        self.assertIn(["中国語"], wants)
+        self.assertIsNone(reason)
+
 
 class TestMainProbeLang(unittest.TestCase):
     """--probe-lang でスクリプトの判定が変わる（ネットワークは差し替える）"""
@@ -486,6 +507,14 @@ class TestMainProbeLang(unittest.TestCase):
 
     def test_correct_label_passes(self):
         rc, out, _ = self.run_main("はてブ・英語", page("en", EN_BODY))
+        self.assertEqual(rc, 0, out)
+
+    def test_chinese_page_via_hn_needs_chinese_label(self):
+        zh = "<html lang='zh-CN'><body>" + "深度求索更新了模型。" * 30 + "</body></html>"
+        rc, out, _ = self.run_main("HN・英語", zh)
+        self.assertEqual(rc, 1)
+        self.assertIn("あるべき「HN・中国語」", out)
+        rc, out, _ = self.run_main("HN・中国語", zh)
         self.assertEqual(rc, 0, out)
 
     def test_unopenable_page_warns_and_passes(self):

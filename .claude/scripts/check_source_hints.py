@@ -71,6 +71,11 @@ JA_PATH_SEGMENTS = {"ja", "jp", "ja-jp", "ja_jp"}
 LINK_LANG_RE = re.compile(r"^- `(?P<key>[^`]+)`:\s*(?P<lang>\S+)\s*$")
 # 一覧に書ける言語（ソース定義の「リンク先の言語」と同じ語彙）
 LANGUAGES = {"日本語", "英語"}
+# --probe-lang が <html lang> から決める、日本語・英語以外の言語。英語が既定のアグリゲータ
+# （HN 等）経由で一覧に無いサイトを開いたとき、これに当たれば「英語」の代わりに付ける
+# （実測 2026-12-15: HN 経由の api-docs.deepseek.com/zh-cn を「HN・中国語」と書くと NG で
+# 「HN・英語」に戻すしかなく、中国語のページに「英語」と出た）
+OTHER_LANGUAGES = {"zh": "中国語", "ko": "韓国語"}
 # --probe-lang の判定。<html lang> の主タグと、本文（script/style を除く）のかなの数を見る。
 # 日本語のサイトでもテンプレートのまま lang="en" のことがあるので、かなが十分あれば
 # lang より優先して日本語とする。英語のページが日本語を少し引用している程度では届かない数にする
@@ -196,6 +201,8 @@ def detect_language(html: str):
     kana = len(KANA_RE.findall(text))
     if lang == "ja" or kana >= KANA_JAPANESE:
         return "日本語"
+    if lang in OTHER_LANGUAGES and not kana:
+        return OTHER_LANGUAGES[lang]
     if kana or KANJI_RE.search(text):
         # 英語の lang でも、かなや漢字が混ざるページは引用か日本語のページか決めきれない
         # （雛形のまま lang="en" で、JS で描く日本語アプリはタイトルの漢字しか見えない）
@@ -204,7 +211,7 @@ def detect_language(html: str):
         return "英語"
     if lang is None and len(LATIN_RE.findall(text)) >= LATIN_ENGLISH:
         return "英語"
-    return None  # 英語・日本語以外の lang（中国語など）や、本文がほぼ無いページ
+    return None  # OTHER_LANGUAGES にも無い lang や、本文がほぼ無いページ
 
 
 @functools.lru_cache(maxsize=None)
@@ -324,7 +331,19 @@ def accepted_labels(url, name, by_name, by_domain, by_link, probed=None):
     無ければ（CI・開けないページ）どちらも通す。
     """
     want = resolve(url, name, by_name, by_domain, by_link)
-    if want is None or any(x in LANGUAGES for x in want) or not is_unlisted(url, by_domain, by_link):
+    if want is None or not is_unlisted(url, by_domain, by_link):
+        return [want], None
+    if "英語" in want:
+        # 英語が既定の投稿元（HN 等）。開いて日本語・英語以外と分かったときだけその言語に替える。
+        # 開いていない（CI）・開けないときは、既定の「英語」に加えて言語の差し替えも通す
+        rest = [x for x in want if x != "英語"]
+        if probed is None:
+            return [want] + [[lang] + rest for lang in OTHER_LANGUAGES.values()], None
+        lang = (probed.get(url) or (None, None))[0]
+        if lang in OTHER_LANGUAGES.values():
+            return [[lang] + rest], None
+        return [want], None
+    if any(x in LANGUAGES for x in want):
         return [want], None
     if looks_japanese(url):
         return [want], None
@@ -366,7 +385,7 @@ def main(argv):
                 continue
             for _title, url, label in items_of(post):
                 name = ALIASES.get((label or "").split("・")[0].strip(), (label or "").split("・")[0].strip())
-                if name in by_name and len(accepted_labels(url, name, by_name, by_domain, by_link, {})[0]) > 1:
+                if name in by_name and len(accepted_labels(url, name, by_name, by_domain, by_link)[0]) > 1:
                     urls.append(url)
         probed = probe_languages(urls)
 
