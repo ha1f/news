@@ -284,6 +284,20 @@ class TestRepositoryLinkLanguages(unittest.TestCase):
                     resolve(url, "はてブ", self.by_name, self.by_domain, self.by_link),
                     want)
 
+    def test_anthropic_source(self):
+        # changelog は claude.com にあるが、日本語版のページを日本語と判定するため記事ドメインに入れない
+        cases = {
+            ("https://claude.dev/blog/solving-code-review-at-anthropic/", "はてブ"): ["英語"],
+            ("https://claude.dev/blog/x/", "Anthropic"): ["英語"],
+            ("https://claude.com/changelog/explore-is-now-in-beta", "Anthropic"): ["英語"],
+            ("https://claude.com/ja/resources/articles/the-ai-native-sdlc-playbook", "はてブ"): [],
+        }
+        for (url, name), want in cases.items():
+            with self.subTest(url=url, name=name):
+                self.assertEqual(
+                    resolve(url, name, self.by_name, self.by_domain, self.by_link),
+                    want)
+
 
 class TestMainUsesLinkLanguages(unittest.TestCase):
     """スクリプトとして走らせたときに一覧が効いている（出力そのものを見る）"""

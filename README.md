@@ -103,10 +103,11 @@ GitHub Actions・workflow 内の `*_VERSION`（Playwright）・`.python-version`
 
 ## ニュースソース
 
-18ソースが定義済み。各ソースは `references/sources/*.md` に独立したファイルとして管理され、規約・robots.txt を一次情報で確認した利用条件（AI利用・商用利用・広告・義務・制約）を各定義の「利用条件」セクションに保持している。
+19ソースが定義済み。各ソースは `references/sources/*.md` に独立したファイルとして管理され、規約・robots.txt を一次情報で確認した利用条件（AI利用・商用利用・広告・義務・制約）を各定義の「利用条件」セクションに保持している。
 
 | ソース | カテゴリ | 説明 |
 |--------|----------|------|
+| [Anthropic](https://claude.dev/) | テック | Claude を開発する Anthropic の公式発信（開発者ブログ・製品の changelog） |
 | [dev.to](https://dev.to/) | テック | 開発者コミュニティ。チュートリアル・技術記事 |
 | [GitHub Trending](https://github.com/trending) | テック | GitHubのトレンドリポジトリ * |
 | [Hacker News](https://news.ycombinator.com/) | テック | Y Combinator運営のテック系ニュース |

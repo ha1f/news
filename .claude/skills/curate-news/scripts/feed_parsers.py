@@ -156,7 +156,7 @@ def parse_rss2(content: bytes, feed: FeedConfig) -> list[dict]:
     """RSS 2.0フィードをパースしてアイテムリストを返す。
 
     対応ソース: TechCrunch, Zenn, Gigazine, ITmedia, InfoQ, MIT TR,
-    dev.to, GitHub Trending, Dribbble
+    dev.to, GitHub Trending, Dribbble, Anthropic
     フィールドマッピング: title, link→url, description, pubDate→published_at
     """
     root = ET.fromstring(_sanitize_xml(content))
