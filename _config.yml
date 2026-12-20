@@ -18,7 +18,10 @@ archive_initial_months: 3
 profile_initial_months: 1
 # docs/ は repo 内の設計 doc で、サイトの読者向けではない。公開すると Liquid が本文の
 # {{ ... }}（例: Buttondown の {{ unsubscribe_url }}）を空にし、{% ... %} ではビルドが落ちる (#686)
-exclude: [CLAUDE.md, README.md, DESIGN.md, VISION.md, docs]
+# reports/ と research_notes/ はスキル（make-slides・make-picture-book）の根拠にした調査レポートとノートで、
+# サイトの読者向けではない。front matter が無くても github-pages の jekyll-optional-front-matter で
+# ページになり sitemap に載る（実測 2026-12-20: 22 ページ。週次 audit の legal で検出）
+exclude: [CLAUDE.md, README.md, DESIGN.md, VISION.md, docs, reports, research_notes]
 rss: "RSS"
 
 minima:

@@ -26,8 +26,8 @@ references で略称で挙げた出典の一覧。スライドを作るときに
 | 元マッキンゼー社員のブログ | ドットダッシュとゴーストデッキの手順 | [dot-dash](https://workingwithmckinsey.blogspot.com/2013/07/McKinsey-storyline-dot-dash.html?m=0)、[ghost decks](https://workingwithmckinsey.blogspot.com/2013/07/McKinsey-presentations-ghost-decks.html?m=1) |
 | Alley 系のチェックリスト | 見出し 28pt、本文 18〜24pt、参考文献 12〜14pt | [UNM](https://cpl.health.unm.edu/AssetListing/Using-PowerPoint-Effectively-4223/Checklist-for-Assertion-Evidence-Slides-11213) |
 | 名古屋大 | 見出し 36pt 以上、本文 28pt 以上（検索抜粋でのみ確認） | [名古屋大](https://web.cshe.nagoya-u.ac.jp/asg/designpresentation/DesignPresentation.pdf) |
-| Amazon | 意思決定の会議はスライドでなく物語形式のメモを黙読してから議論する |
-| 東北大 | 研究発表のチェックリスト。1 分で 1 枚、背景 → 目的 → 本論、結論が目的に対応しているか | [checklist_presen](https://web.tohoku.ac.jp/yusa/wp-content/uploads/2026/03/checklist_presen_0204.docx) | [Anecdote 2018](https://www.anecdote.com/2018/05/amazons-six-page-narrative-structure/) |
+| Amazon | 意思決定の会議はスライドでなく物語形式のメモを黙読してから議論する | [Anecdote 2018](https://www.anecdote.com/2018/05/amazons-six-page-narrative-structure/) |
+| 東北大 | 研究発表のチェックリスト。1 分で 1 枚、背景 → 目的 → 本論、結論が目的に対応しているか | [checklist_presen](https://web.tohoku.ac.jp/yusa/wp-content/uploads/2026/03/checklist_presen_0204.docx) |
 
 ## 経験則
 
@@ -53,9 +53,8 @@ references で略称で挙げた出典の一覧。スライドを作るときに
 | 伊藤 | 結論を先に、1 分で話す | [PRESIDENT Online 2018](https://president.jp/articles/-/25226) |
 | 中嶋 | 重要なキーワードは残し、ニュアンスは中身で説明し、短いタイトルに読点を入れない。タイトルでネタと切り口を示す。AI が作るスライドは情報量が多すぎ、見出しと箇条書きで十分 | [X 2026-11-14](https://x.com/valuefp/status/2121735384728232421)、[X 2026-01-02](https://x.com/valuefp/status/2006882570391400834)、[シェアーズカフェ・オンライン](https://sharescafe.net/59893662-20221108.html) |
 | 伝わるデザイン | 書体、行間 70%、字間 5%、左揃え、色は 4 色まで、色覚への配慮 | [書体](https://tsutawarudesign.com/yomiyasuku2.html)、[文字組み](https://tsutawarudesign.com/yomiyasuku4.html)、[配色](https://tsutawarudesign.com/miyasuku5.html)、[バリアフリー](https://tsutawarudesign.com/universal1.html) |
-| 為安、ふじくるり、菊池、Plus AI | AI が作ったスライドに見える装飾と型の繰り返し | [為安](https://speakerdeck.com/tame/tame-skill-v2-dot-0)、[ふじくるり](https://note.com/fuji_kururi/n/n006118ed22dc)、[菊池](https://note.com/tep_kikuchi/n/n52f4695c41ab)、[Plus AI](https://plusai.com/blog/how-to-make-ai-slides-that-dont-look-like-ai-slop/) |
+| 為安、ふじくるり、菊池、Plus AI | AI が作ったスライドに見える装飾と型の繰り返し。為安: 同じ形を 3 回続けない。データのない図はイメージ図と明示し、根拠のない因果に矢印を付けない。直した表現はデッキ全体で揃える | [為安](https://speakerdeck.com/tame/tame-skill-v2-dot-0)、[ふじくるり](https://note.com/fuji_kururi/n/n006118ed22dc)、[菊池](https://note.com/tep_kikuchi/n/n52f4695c41ab)、[Plus AI](https://plusai.com/blog/how-to-make-ai-slides-that-dont-look-like-ai-slop/) |
 | Anthropic pptx スキル | タイトル下の線と装飾の色帯を AI 生成スライドの特徴とする一方、全スライドへの視覚要素、丸背景アイコン、斜体のアクセント、全面のダーク背景を勧めている。ライブの発表は 1 枚 1.5〜2 分、経営層向けは文字を少なく専門家向けは多くてよい。描画後は画像を新しい目で見る | [anthropics/skills](https://github.com/anthropics/skills/blob/main/skills/pptx/SKILL.md) |
 | 空・雨・傘 | 事実・解釈・行動をそろえる（日本のコンサルの慣用の枠組み） | 調査レポートの構成の節 |
 | Minto（SCQA） | 導入を状況 → 問題 → 問い → 答えで組む（原典は未確認、二次資料経由） | [Think Insights](https://thinkinsights.net/index.php/strategy/scqa-logic) |
 | 鈴木 | 見出しを二層にしたら、つなげて一文にして重複を確かめる | [教育家庭新聞 2017](https://www.kknews.co.jp/post_health/%E8%A6%8B%E5%87%BA%E3%81%97%E3%81%AE%E7%B4%84%E6%9D%9F%E3%81%94%E3%81%A8%E3%83%BC%E5%85%A8%E5%9B%BD%E6%96%B0%E8%81%9E%E6%95%99%E8%82%B2%E7%A0%94%E7%A9%B6%E5%8D%94%E8%AD%B0%E4%BC%9A%E9%A1%A7%E5%95%8F) |
-| 為安 | 同じ形を 3 回続けない。データのない図はイメージ図と明示し、根拠のない因果に矢印を付けない。直した表現はデッキ全体で揃える | [Speaker Deck 2026](https://speakerdeck.com/tame/tame-skill-v2-dot-0) |
