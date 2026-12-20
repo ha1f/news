@@ -76,7 +76,7 @@ LABEL_TO_SOURCE = {
     "ITmedia": "itmedia", "Publickey": "publickey", "InfoQ": "infoq", "Reddit": "reddit",
     "MIT TR": "mit-tech-review", "Science": "science", "Dribbble": "dribbble",
     "Nature": "nature", "GitHub Trending": "github-trending", "Qiita": "qiita",
-    "PH": "producthunt", "Product Hunt": "producthunt",
+    "PH": "producthunt", "Product Hunt": "producthunt", "Anthropic": "anthropic",
     "はてなブックマーク": "hatena", "日経新聞": "nikkei", "Gigazine": "gigazine",
     "MIT Technology Review": "mit-tech-review", "Nature Machine Intelligence": "nature",
 }
