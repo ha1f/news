@@ -125,6 +125,7 @@ CI の「最新記事」はメインの日次ページ（`*-news.md`）で、「
 
 ## この repo の癖
 
+- **`.claude/skills/make-picture-book/data/classics.csv` は CRLF 改行**（他のファイルは LF）。Python の text モードで読み書きすると LF に変わり、2 行の修正が 359 行の diff になる（実測 2026-12-27 の週次 audit）。`open(p,'rb')` で読んで `\r\n` を保ったまま書くか、書いた後に `git diff --stat` で行数を確かめる
 - `.claude/skills/` 配下のスキルは repo 自身に置かれている。branch を切り替えても開始時に読んだ版に従う
 - **`assets/main.scss` の色は SCSS 変数で、dark に自動で切り替わらない**。`$grey-color` などの色を持つクラスを足したら、同じファイルの `@media (prefers-color-scheme: dark)` ブロックにも並べる（補助テキストなら `#8b949e` の並び）。dark のスクショを撮っても低コントラストは目で気づきにくいので、Playwright の `getComputedStyle(el).color` が dark で DESIGN.md の値になっているかを見る（実測 2026-12-14 #771: `.follow-up-later` が dark でも `#6b6b6b` のままで、背景 `#171717` に対して 3.36:1。develop 側は dark も撮影していたが通り、review で要修正になった）
 - **公開プリセットの好みファイルは `.claude/skills/curate-news/profiles/<名前>.md`**。repo 直下の `profiles/<名前>.md` は同じ名前の配信ページ（front matter だけで好みは無い）。curate-news を subagent に回させるプロンプトで好みファイルを名指しするときは、こちらを渡す（実測 2026-11-06 #612: 直下のほうを渡し、Sonnet の subagent はそれを読んで「興味・関心の節が無い」まま絞り込んだ。Opus の subagent は自分で正しいほうを見つけた。2 run を捨てて回し直した）
