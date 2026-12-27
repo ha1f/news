@@ -55,7 +55,7 @@
 - **商用利用（課金）**: 要判断（claude.dev は出典付きのリンク共有と短い引用だけを許し、複製・再公開・販売は書面許可制。claude.com は Consumer Terms が明示の許可の無い自動アクセスを禁じ、公開 RSS が許可に当たるか不明確）
 - **広告掲載での利用**: 要判断（同上）
 - **義務**: 出典の明示（claude.dev で引用が許される条件）
-- **制約**: Anthropic が推薦しているように見せない（claude.dev 規約）。Anthropic・Claude の名称とロゴを自サービスの名前に使わない（商標）。robots.txt は両サイトとも全許可。changelog のフィード URL（`/changelog/rss.xml`）だけ応答ヘッダに `X-Robots-Tag: noindex, nofollow` が付く（検索エンジン向けの索引拒否で、取得・リンクの制限ではない。記事ページと一覧ページには付かない。実測 2026-12-27）
+- **制約**: claude.com は Consumer Terms が明示の許可の無い自動アクセスを禁じ、公開 RSS が許可に当たるかは要判断（非商用の取得にも掛かる）。Anthropic が推薦しているように見せない（claude.dev 規約）。Anthropic・Claude の名称とロゴを自サービスの名前に使わない（商標）。robots.txt は両サイトとも全許可。changelog のフィード URL（`/changelog/rss.xml`）だけ応答ヘッダに `X-Robots-Tag: noindex, nofollow` が付く（検索エンジン向けの索引拒否で、取得・リンクの制限ではない。記事ページと一覧ページには付かない。実測 2026-12-27）
 - **根拠**: https://claude.dev/terms/ （2026-09-18 版）、https://www.anthropic.com/legal/consumer-terms （2025-10-08 施行。claude.com のフッタから参照）（確認日 2026-12-11、再確認 2026-12-27: 両規約とも版・文言に変更なし）
 
 ## 実装
