@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 # audit は週次なので、前回の audit から一度も動いていない PR を滞留とみなす
 STALE_DAYS = 7
 LINK_RE = re.compile(r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#(\d+)", re.I)
-# develop-issue の後継 PR は「PR #N（経緯）の後継」と書く（body 冒頭とタイトル）
+# 後継 PR は body 冒頭かタイトルに「PR #N（経緯）の後継」と書く規約（audit-and-adopt/SKILL.md の取捨の基準、notes/develop-issue.md の環境の項）
 SUCCESSOR_RE = re.compile(r"PR #(\d+)\s*(?:（[^）\n]*）)?\s*の後継")
 
 

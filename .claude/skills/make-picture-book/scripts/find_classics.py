@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make-picture-book: 世界の名作カタログ（179 冊）を型・技法・年齢で引く。
+"""make-picture-book: 世界の名作カタログ（178 冊）を型・技法・年齢で引く。
 
 使い方:
   python3 find_classics.py --structure 累積 --age 3

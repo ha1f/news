@@ -1,6 +1,6 @@
 # ソース利用条件の棚卸し
 
-monetization 監査の成果物。全22ソースのフィード/API 利用条件を一次情報（各ソースの規約・robots.txt）で確認し、現行運用（非営利・見出しの日本語リライト＋原文直リンク＋事実ベースの短い要点・本文/画像転載なし）と収益化（課金・広告）の両方に対する適合を整理する。
+monetization 監査の成果物。棚卸し時点（2026-08-28）の全22ソース（その後の除外・追加で 2026-12-27 現在は 19。一覧は `fetch_feeds.py --paid --list`）のフィード/API 利用条件を一次情報（各ソースの規約・robots.txt）で確認し、現行運用（非営利・見出しの日本語リライト＋原文直リンク＋事実ベースの短い要点・本文/画像転載なし）と収益化（課金・広告）の両方に対する適合を整理する。
 
 - **確認日**: 2026-08-28（対象 commit: `3db0218`）。規約は変わるため、再監査時はこの日付からの差分を見る
 - **2026-08-29 更新**: オーナー方針（#241）により AI 利用を明示的に制限する4ソース（Ars Technica・Wired・The Verge・Lobsters）を除外。各ソースの利用条件は references/sources/*.md の「利用条件」セクションに転記した（一次利用はそちら。本表は監査時点の詳細根拠・横断整理）
@@ -19,7 +19,7 @@ monetization 監査の成果物。全22ソースのフィード/API 利用条件
 
 | ソース | 規約（確認先） | 商用利用 | 主な条件・制限 | 要判断・備考 |
 |---|---|---|---|---|
-| Anthropic | [claude.dev Terms of Use](https://claude.dev/terms/)（2026-09-18版） / claude.com は [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)（2025-10-08施行） | 要判断（claude.dev は複製・再公開・販売を書面許可制） | claude.dev はリンク共有と出典付きの短い引用を許可。Consumer Terms は明示の許可の無い自動アクセスを禁止。robots.txt は両サイトとも全許可 | 公開 RSS の取得が Consumer Terms の「明示の許可」に当たるか、要約を含む有料配信が「販売」に当たるかは明記なし（確認日 2026-12-11） |
+| Anthropic | [claude.dev Terms of Use](https://claude.dev/terms/)（2026-09-18版） / claude.com は [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)（2025-10-08施行） | 要判断（claude.dev は複製・再公開・販売を書面許可制） | claude.dev はリンク共有と出典付きの短い引用を許可。Consumer Terms は明示の許可の無い自動アクセスを禁止。robots.txt は両サイトとも全許可 | 公開 RSS の取得が Consumer Terms の「明示の許可」に当たるか、要約を含む有料配信が「販売」に当たるかは明記なし（確認日 2026-12-11。再確認 2026-12-27: 両規約とも同じ版、robots.txt は全許可のまま。changelog のフィード URL だけ `X-Robots-Tag: noindex, nofollow` で、記事ページには無い） |
 | Ars Technica | [Condé Nast User Agreement](https://www.condenast.com/user-agreement/)（2024-10-10版） | 明示禁止（書面許可制） | 非商用限定を RSS にも適用と明記。再公開・集約・キャッシュを包括禁止（検索エンジンのみ例外） | 生成 AI/RAG での利用を「非商用」からも明示除外。robots.txt は Claude 系 UA を全面拒否 |
 | dev.to | [Terms](https://dev.to/terms) | 明示禁止（personal, non-commercial viewing 限定） | copy / public display / mirror 禁止 | 規約はボイラープレートで公開 RSS/API 提供の実態と乖離。収益化時は要判断 |
 | GitHub Trending | 経由: [GitHubTrendingRSS](https://github.com/mshibanami/GitHubTrendingRSS)（MIT）/ 本体: [GitHub AUP §7](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) | 要判断（AUP の利用目的列挙は研究・アーカイブのみ） | MIT はコードのみでデータに及ばない。repo 説明文は各オーナーの著作物 | 経由フィードはスクレイピング生成・個人運営（持続性リスク中）。フォーク自前ホストや GitHub API への切替が緩和策 |
