@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make-picture-book: 原稿の本文を数え、手順 6 の判定材料を出す。
+"""make-picture-book: 原稿の本文を数え、手順 5（直す）の判定材料を出す。
 
 使い方:
   python3 check_manuscript.py <原稿.md>          # Markdown の表で出力
